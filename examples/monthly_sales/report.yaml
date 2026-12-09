@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../schemas/report.schema.json
 # 월간 매출 리포트 템플릿
 # - 페이지 하나 = pages/ 아래 파일 하나. 순서는 여기서만 정한다.
 # - 페이지 끄기: 아래 enabled: false / 실행 시 --off <id> / 데이터 JSON 의 _report.pages

@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
 id: appendix
 title: 부록
 when: "{{ notes }}"          # notes 데이터가 없으면 켜져 있어도 출력 안 함

@@ -1,0 +1,275 @@
+{
+  "$defs": {
+    "Colors": {
+      "additionalProperties": false,
+      "properties": {
+        "primary": {
+          "default": "#1F4E79",
+          "title": "Primary",
+          "type": "string"
+        },
+        "accent": {
+          "default": "#E07A1F",
+          "title": "Accent",
+          "type": "string"
+        },
+        "text": {
+          "default": "#1F2933",
+          "title": "Text",
+          "type": "string"
+        },
+        "muted": {
+          "default": "#6B7280",
+          "title": "Muted",
+          "type": "string"
+        },
+        "border": {
+          "default": "#D9DEE5",
+          "title": "Border",
+          "type": "string"
+        },
+        "surface": {
+          "default": "#F4F6F9",
+          "title": "Surface",
+          "type": "string"
+        },
+        "background": {
+          "default": "#FFFFFF",
+          "title": "Background",
+          "type": "string"
+        },
+        "positive": {
+          "default": "#1A7F4B",
+          "title": "Positive",
+          "type": "string"
+        },
+        "negative": {
+          "default": "#C0392B",
+          "title": "Negative",
+          "type": "string"
+        },
+        "palette": {
+          "default": [
+            "#1F4E79",
+            "#E07A1F",
+            "#3A9D8F",
+            "#8E6BBF",
+            "#D4A72C",
+            "#6B7280"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Palette",
+          "type": "array"
+        }
+      },
+      "title": "Colors",
+      "type": "object"
+    },
+    "Fonts": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "default": [
+            "Pretendard",
+            "Malgun Gothic",
+            "Noto Sans CJK KR",
+            "sans-serif"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Body",
+          "type": "array"
+        },
+        "office": {
+          "default": "맑은 고딕",
+          "title": "Office",
+          "type": "string"
+        },
+        "pdf_regular": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Regular"
+        },
+        "pdf_bold": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Bold"
+        }
+      },
+      "title": "Fonts",
+      "type": "object"
+    },
+    "Sizes": {
+      "additionalProperties": false,
+      "description": "pt 단위.",
+      "properties": {
+        "small": {
+          "default": 8.5,
+          "title": "Small",
+          "type": "number"
+        },
+        "body": {
+          "default": 10,
+          "title": "Body",
+          "type": "number"
+        },
+        "large": {
+          "default": 12,
+          "title": "Large",
+          "type": "number"
+        },
+        "h1": {
+          "default": 18,
+          "title": "H1",
+          "type": "number"
+        },
+        "h2": {
+          "default": 13.5,
+          "title": "H2",
+          "type": "number"
+        },
+        "h3": {
+          "default": 11.5,
+          "title": "H3",
+          "type": "number"
+        },
+        "title": {
+          "default": 32,
+          "title": "Title",
+          "type": "number"
+        },
+        "metric": {
+          "default": 20,
+          "title": "Metric",
+          "type": "number"
+        }
+      },
+      "title": "Sizes",
+      "type": "object"
+    },
+    "TableStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "header_bg": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Header Bg"
+        },
+        "header_text": {
+          "default": "#FFFFFF",
+          "title": "Header Text",
+          "type": "string"
+        },
+        "stripe": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stripe"
+        }
+      },
+      "title": "TableStyle",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "default": "default",
+      "title": "Name",
+      "type": "string"
+    },
+    "colors": {
+      "$ref": "#/$defs/Colors",
+      "default": {
+        "primary": "#1F4E79",
+        "accent": "#E07A1F",
+        "text": "#1F2933",
+        "muted": "#6B7280",
+        "border": "#D9DEE5",
+        "surface": "#F4F6F9",
+        "background": "#FFFFFF",
+        "positive": "#1A7F4B",
+        "negative": "#C0392B",
+        "palette": [
+          "#1F4E79",
+          "#E07A1F",
+          "#3A9D8F",
+          "#8E6BBF",
+          "#D4A72C",
+          "#6B7280"
+        ]
+      }
+    },
+    "fonts": {
+      "$ref": "#/$defs/Fonts",
+      "default": {
+        "body": [
+          "Pretendard",
+          "Malgun Gothic",
+          "Noto Sans CJK KR",
+          "sans-serif"
+        ],
+        "office": "맑은 고딕",
+        "pdf_regular": null,
+        "pdf_bold": null
+      }
+    },
+    "sizes": {
+      "$ref": "#/$defs/Sizes",
+      "default": {
+        "small": 8.5,
+        "body": 10.0,
+        "large": 12.0,
+        "h1": 18.0,
+        "h2": 13.5,
+        "h3": 11.5,
+        "title": 32.0,
+        "metric": 20.0
+      }
+    },
+    "table": {
+      "$ref": "#/$defs/TableStyle",
+      "default": {
+        "header_bg": null,
+        "header_text": "#FFFFFF",
+        "stripe": null
+      }
+    },
+    "extends": {
+      "type": "string"
+    }
+  },
+  "title": "reportkit theme",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,155 @@
+{
+  "company": "예시상사",
+  "today": "2026-12-10",
+  "kpi": {
+    "revenue": 3250000000,
+    "cost": 2180000000,
+    "margin": 0.329
+  },
+  "kpi_list": [
+    {
+      "label": "신규 고객",
+      "value": 1280,
+      "format": "number",
+      "delta": 0.18
+    },
+    {
+      "label": "해지율",
+      "value": 0.021,
+      "format": "percent:1",
+      "delta": -0.004,
+      "delta_format": "+percent:1",
+      "good": "down"
+    }
+  ],
+  "sales": [
+    {
+      "name": "노트북",
+      "qty": 120,
+      "amount": 156000000,
+      "rate": 0.12
+    },
+    {
+      "name": "모니터",
+      "qty": 340,
+      "amount": 98600000,
+      "rate": -0.03
+    },
+    {
+      "name": "키보드",
+      "qty": 910,
+      "amount": 45500000,
+      "rate": 0.27
+    },
+    {
+      "name": "마우스",
+      "qty": 1520,
+      "amount": 30400000,
+      "rate": 0.05
+    }
+  ],
+  "simple": [
+    {
+      "코드": "A-1",
+      "이름": "항목 1",
+      "값": 10
+    },
+    {
+      "코드": "A-2",
+      "이름": "항목 2",
+      "값": 20
+    },
+    {
+      "코드": "A-3",
+      "이름": "항목 3",
+      "값": 30
+    },
+    {
+      "코드": "A-4",
+      "이름": "항목 4",
+      "값": 40
+    },
+    {
+      "코드": "A-5",
+      "이름": "항목 5",
+      "값": 50
+    }
+  ],
+  "settings": {
+    "통화": "KRW",
+    "부가세": "제외",
+    "기준": "출고일"
+  },
+  "monthly": [
+    {
+      "month": "1월",
+      "a": 89000000,
+      "b": 54000000
+    },
+    {
+      "month": "2월",
+      "a": 98000000,
+      "b": 58000000
+    },
+    {
+      "month": "3월",
+      "a": 107000000,
+      "b": 62000000
+    },
+    {
+      "month": "4월",
+      "a": 116000000,
+      "b": 66000000
+    },
+    {
+      "month": "5월",
+      "a": 125000000,
+      "b": 70000000
+    },
+    {
+      "month": "6월",
+      "a": 134000000,
+      "b": 74000000
+    }
+  ],
+  "share": [
+    {
+      "name": "국내",
+      "v": 62
+    },
+    {
+      "name": "일본",
+      "v": 21
+    },
+    {
+      "name": "미주",
+      "v": 11
+    },
+    {
+      "name": "기타",
+      "v": 6
+    }
+  ],
+  "photos": [
+    {
+      "name": "원",
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADwCAIAAAD+Tyo8AAADGElEQVR42u3a0YnrMBCGUSmkGzfkclSOG3InQuC3dBACgZD5fc7zfbga5mO8y/a5rgbU9DACEDAgYEDAIGBAwICAAQGDgAEBAwIGAQMCBgQMCBgEDAgYEDAgYBAwIGBAwCBgQMCAgAEBg4ABAQMCBgQMAgYEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYEDAIGBAwIGAQMCBgQMCBgEDAgYEDAgIAhwdMIYmz7+Pwfn8cwsQB9rssU4nOVtIAJjFbMAianWyULmJB0ZSxganerZAETkq6MBUz5dGXc/CEHAfUW/T+7wMjAKXaBCTpiTrELLN0ETrELrF7vQsC23Ot8QmO5fU67wNzxNDnFArbNXo2A7bG3CxgbbAICtrvmgIBtrWkgYPtqJgIGBOzUmAwCtqPmI2BspykJGBCww2JWCNhGmpiAAQE7JpibgG2h6QkYELADghkKGBCw02GSAgYEDAjYV595ImAQsHPhXJiqgAEBg4DxpWe2AgYEDAgYBIwf0kxYwICAAQGDgAEBAwJufkFqzgIGBAwIGBAwCBgQMCBgQMAgYEDAgIBBwICAAQEDAv7WeQxDMGcBAwIGARsBCBgQMCDg5hekJixgQMCAgAEB+yHNbAUMCBgQsC89UxUwIGDnAvMUMCBgEDC++kxSwICAnQ4zRMAgYBwQ0xOwLTQ3BAwCxjExMQHbSMxKwICAHRZTEjC203wEbEdNBgEDAnZqzETA2FfTELCtNQcEbHdNQMDYYG8XMHfeY/UK2DZ7L+/0uS5T+KVtH9LFBbbfXoeAbbl3+YTm5p/T0nWBnWKvwAV2iqXrAqME9brAZJ5i6QqYkhlLV8DUK1m3AqZkxtIVMPVK1q2AKRazaAVMmaTlKmCg+UMOQMAgYEDAgIABAYOAAQEDAgYEDAIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDAgYEDAIGBAwIGAQMCBgQMCAgEHAwL94AcFHFl6I1GfXAAAAAElFTkSuQmCC"
+    },
+    {
+      "name": "사각형",
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADwCAIAAAD+Tyo8AAACKElEQVR42u3VwQ2AIBBEUZZYAjVYpUeqtAaOGxJuXi1BzHslTPIzkXMVYE/VBCBgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgQMAgYEDAgIBBwICAAQEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgYEDAIGBAwICAQcCAgAEBAwIGAQMCBgQMCBgEDAgYEDAIGBAwIGBAwCBgQMCAgAEBwx8cJngb/TTC97XrNoIHBgEDAgYEDAIGBAwIGBAwCBgQMCBgELAJQMCAgAEBg4ABAQMCBgQMAgYEDAgYBAwIGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQGDgAEBAwIGBAwCBgQMCBgQMAgYEDAgYBAwIGBAwICAQcCAgAEBAwIGAQMCBgQMAgYEDAgYEDAIGBAwIGBAwCBgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgQMAgYEDAgIBBwICAAQEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgYEDAIGBAwICAgci5rAAeGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYBAwIGBAwICAQcCAgAEBAwIGAQMCBgQMAgYEDAgYEDAIGBAwIGBAwLC9B5tPCqd+YoAoAAAAAElFTkSuQmCC"
+    },
+    {
+      "name": "삼각형",
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADwCAIAAAD+Tyo8AAADKklEQVR42u3c0Y2kMABEQUxwhEgKJGgh8UcUqNW4KoIZm0efbm9vzPvZgE67IwABAwIGBAwCBgQMCBgQMAgYEDAgYBAwIGBAwICAQcCAgAEBAwIGAQMCBgQMAgYEDAgYEDAIGBAwIGBAwCBgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgQMAgYEDAfO64TocgYIrr1bCAAQET+sOzERYwIGBCf3dlhAUMCJjQj46MsIDp/sGvhgUMCJjQv7sywgIGBEzonz0bYQEDAib0W0dGWMB0/86ghgUMCJjQr+wbYQEDAiY0oUZYwICACY2nERYw3f/dpIYFDAiY0GAaYQEDAiY0lUZYwICACY2kERYw3XVpWMCAgAkNoxEWMCBgQpNohAUMCNj8hsbQCAuY7oo0LGBAwObXCCNgEDBrTZ8RFjAgYPPr8yBg9WpYwICA6Rk6IyxgQMDm1ydEwCBg1ho3IyxguqvQsIABAZtfn1nAgIBZa8qMsIABAZtfn1/AePo1LGBAwObXd0HAIGBMlhEWMCBgY+V7IWBPuW8nYEDA5td3RMAgYEyTbypgQMBGyfdFwJ5m31rAgIANke+OgEHAjsAEOQEBAwI2Ps4BAXtqnYaAAQEbHJyJgAEBmxonI2BAwEbG+SBgT6dTEjAgYMOCsxIwIGCT4sQEDAjYmODcBOwpdHoIGASMAXGGAgYEbDqcpIABARsNnKeAPW1OFQGDgDEUzlbAgIBNhBNGwCBg44BzFrCnCqctYBAwBsGZCxgQsClw8ggYBGwEcP4C9vTgFgQMAsaL310IGBCwVz5uRMAgYC973IuAPSW4HQEDAvaCd0cCBgTs1Y6bEjAI2EvdIbgvAXsacGsCBgTsRe7uBAwI2CscNyhgQMBe3u5RwG4dtylgQMBe2EZYwICAvapxswIGBGx+3e9PjXk/bh0sMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwCBgQMCAgAEBg4ABAQMCBgQMAgbiXu6J+wgZGFkzAAAAAElFTkSuQmCC"
+    },
+    {
+      "name": "둥근 사각형",
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADwCAIAAAD+Tyo8AAACn0lEQVR42u3YwRGDIBRFUXCsioLowCrswIKoiGGGnRW4QReK55Tg+zcmibX1AHzT4hGAgAEBAwIGAQMCBgQMCBgEDAgYEDAIGBAwIGBAwCBgQMCAgAEBg4ABAQMCBgEDAgYEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDNy3egTDjq14CE/Je/IQBsTauqcgWjELWLrIWMC6RcnBn1jqtYI3sKPBq9gbWL3YRcCuxDrWEbD7sJGAXQaWErCbwF4Cdg1WE7A7wHYCdgFYUMCAgH1421HAVseaAgYEDPw7YN+fbSpgQMA+qrGsgMEbGBAwIGA/k7CvgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAh4KnlPVrevgAEBAwIGAfuZhGUFDAjYRzU2FTAIGBCwb1xYU8BWx44CBgH78MaCAnYB2E7A7sBqAnYN2EvAbgJLCdhlYCMBuw/rCNiVYJd3ibV1T+HKsRUPQbrewO4GK3gDexvrFgHLWLoCRsyiFTAQ/IkFAgYEDAgYEDAIGBAwIGBAwCBgQMCAgEHAgIABAQMCBgEDAgYEDAL2CEDAgIABAYOAAQEDAgYEDAIGBAwIGAQMCBgQMCBgEDAgYEDAgIBBwICAAQGDgAEBAwIGBAwCBgQMCBgQMAgYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDAgYEDAIGBAwIGAQMCBgQMCAgEHAgIABAQMChhmcgtCNt4qeSuMAAAAASUVORK5CYII="
+    }
+  ],
+  "alerts": [
+    "재고 부족 2건",
+    "미수금 1건"
+  ]
+}

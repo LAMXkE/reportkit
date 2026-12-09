@@ -3,12 +3,15 @@
 reportkit render report.yaml -d data.json -f pdf,pptx -o out/ --off appendix --profile executive
 reportkit pages  report.yaml -d data.json          # 어떤 페이지가 나오는지 미리 보기
 reportkit validate report.yaml
+reportkit init my-report                         # 새 리포트 폴더 만들기
+reportkit schema -o schemas/                     # 에디터 자동완성용 JSON Schema
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -58,8 +61,22 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("validate", help="템플릿 검증만")
     v.add_argument("template")
 
+    ini = sub.add_parser("init", help="새 리포트 폴더 만들기 (시작 템플릿 + 샘플 데이터 + 스키마)")
+    ini.add_argument("directory")
+
+    sc = sub.add_parser("schema", help="에디터 자동완성용 JSON Schema 파일 생성")
+    sc.add_argument("-o", "--out", default="schemas", help="출력 폴더 (기본 schemas)")
+
     args = ap.parse_args(argv)
     try:
+        if args.cmd == "init":
+            return _init(Path(args.directory))
+        if args.cmd == "schema":
+            from .schema_export import write_schemas
+
+            for p in write_schemas(args.out):
+                print(f"schema -> {p}")
+            return 0
         if args.cmd == "validate":
             rep = Report.load(args.template)
             print(f"OK: 페이지 {len(rep.page_ids())}개 ({', '.join(rep.page_ids())})")
@@ -93,6 +110,26 @@ def main(argv: list[str] | None = None) -> int:
     except (TemplateError, ResolveError, FileNotFoundError, ValueError) as e:
         print(f"오류: {e}", file=sys.stderr)
         return 2
+
+
+def _init(target: Path) -> int:
+    from .schema_export import write_schemas
+
+    if target.exists() and any(target.iterdir()):
+        print(f"오류: 폴더가 비어 있지 않습니다: {target}", file=sys.stderr)
+        return 2
+    starter = Path(__file__).parent / "starter"
+    shutil.copytree(starter, target, dirs_exist_ok=True)
+    write_schemas(target / "schemas")
+    print(f"만들었습니다: {target}")
+    print("  report.yaml        리포트 정의 (페이지 순서, 머리글/바닥글, 테마)")
+    print("  pages/summary.yaml 페이지 하나")
+    print("  data.json          샘플 데이터")
+    print("  schemas/           에디터 자동완성용 스키마")
+    print(
+        f"다음: reportkit render {target / 'report.yaml'} -d {target / 'data.json'} -f all -o {target / 'out'}"
+    )
+    return 0
 
 
 if __name__ == "__main__":

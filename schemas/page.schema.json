@@ -1,0 +1,1164 @@
+{
+  "$defs": {
+    "Background": {
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "fit": {
+          "default": "cover",
+          "enum": [
+            "cover",
+            "contain",
+            "stretch"
+          ],
+          "title": "Fit",
+          "type": "string"
+        },
+        "opacity": {
+          "default": 1.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "include_cover": {
+          "default": false,
+          "title": "Include Cover",
+          "type": "boolean"
+        }
+      },
+      "title": "Background",
+      "type": "object"
+    },
+    "BlockRepeat": {
+      "additionalProperties": false,
+      "properties": {
+        "over": {
+          "title": "Over",
+          "type": "string"
+        },
+        "as": {
+          "default": "item",
+          "title": "As",
+          "type": "string"
+        }
+      },
+      "required": [
+        "over"
+      ],
+      "title": "BlockRepeat",
+      "type": "object"
+    },
+    "ChartBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockRepeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1,
+          "title": "Width"
+        },
+        "type": {
+          "const": "chart",
+          "title": "Type",
+          "type": "string"
+        },
+        "chart": {
+          "enum": [
+            "bar",
+            "hbar",
+            "stacked_bar",
+            "line",
+            "area",
+            "pie",
+            "donut"
+          ],
+          "title": "Chart",
+          "type": "string"
+        },
+        "data": {
+          "title": "Data"
+        },
+        "x": {
+          "title": "X",
+          "type": "string"
+        },
+        "series": {
+          "items": {
+            "$ref": "#/$defs/Series"
+          },
+          "title": "Series",
+          "type": "array"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "height": {
+          "default": 3.0,
+          "title": "Height",
+          "type": "number"
+        },
+        "value_format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value Format"
+        },
+        "show_values": {
+          "default": false,
+          "title": "Show Values",
+          "type": "boolean"
+        },
+        "legend": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Legend"
+        }
+      },
+      "required": [
+        "type",
+        "chart",
+        "data",
+        "x",
+        "series"
+      ],
+      "title": "ChartBlock",
+      "type": "object"
+    },
+    "Column": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Format"
+        },
+        "align": {
+          "anyOf": [
+            {
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Align"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        }
+      },
+      "title": "Column",
+      "type": "object"
+    },
+    "DividerBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockRepeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1,
+          "title": "Width"
+        },
+        "type": {
+          "const": "divider",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "DividerBlock",
+      "type": "object"
+    },
+    "HeadingBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockRepeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1,
+          "title": "Width"
+        },
+        "type": {
+          "const": "heading",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "level": {
+          "default": 2,
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Level",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "HeadingBlock",
+      "type": "object"
+    },
+    "ImageBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockRepeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1,
+          "title": "Width"
+        },
+        "type": {
+          "const": "image",
+          "title": "Type",
+          "type": "string"
+        },
+        "src": {
+          "title": "Src",
+          "type": "string"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Caption"
+        },
+        "height": {
+          "default": 2.5,
+          "title": "Height",
+          "type": "number"
+        },
+        "align": {
+          "default": "center",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "title": "Align",
+          "type": "string"
+        },
+        "fit": {
+          "default": "contain",
+          "enum": [
+            "contain",
+            "cover"
+          ],
+          "title": "Fit",
+          "type": "string"
+        },
+        "border": {
+          "default": false,
+          "title": "Border",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "src"
+      ],
+      "title": "ImageBlock",
+      "type": "object"
+    },
+    "KVBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockRepeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1,
+          "title": "Width"
+        },
+        "type": {
+          "const": "kv",
+          "title": "Type",
+          "type": "string"
+        },
+        "items": {
+          "title": "Items"
+        },
+        "columns": {
+          "default": 2,
+          "title": "Columns",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "items"
+      ],
+      "title": "KVBlock",
+      "type": "object"
+    },
+    "MetricsBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockRepeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1,
+          "title": "Width"
+        },
+        "type": {
+          "const": "metrics",
+          "title": "Type",
+          "type": "string"
+        },
+        "items": {
+          "title": "Items"
+        },
+        "columns": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Columns"
+        }
+      },
+      "required": [
+        "type",
+        "items"
+      ],
+      "title": "MetricsBlock",
+      "type": "object"
+    },
+    "Repeat": {
+      "additionalProperties": false,
+      "properties": {
+        "over": {
+          "title": "Over",
+          "type": "string"
+        },
+        "as": {
+          "default": "item",
+          "title": "As",
+          "type": "string"
+        }
+      },
+      "required": [
+        "over"
+      ],
+      "title": "Repeat",
+      "type": "object"
+    },
+    "Series": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        }
+      },
+      "required": [
+        "field"
+      ],
+      "title": "Series",
+      "type": "object"
+    },
+    "SpacerBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockRepeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1,
+          "title": "Width"
+        },
+        "type": {
+          "const": "spacer",
+          "title": "Type",
+          "type": "string"
+        },
+        "size": {
+          "default": 0.2,
+          "title": "Size",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SpacerBlock",
+      "type": "object"
+    },
+    "TableBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockRepeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1,
+          "title": "Width"
+        },
+        "type": {
+          "const": "table",
+          "title": "Type",
+          "type": "string"
+        },
+        "data": {
+          "title": "Data"
+        },
+        "columns": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Column"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Columns"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableTotal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_rows": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Rows"
+        },
+        "sort_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sort By"
+        },
+        "striped": {
+          "default": true,
+          "title": "Striped",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "data"
+      ],
+      "title": "TableBlock",
+      "type": "object"
+    },
+    "TableTotal": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "default": "합계",
+          "title": "Label",
+          "type": "string"
+        },
+        "sum": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Sum",
+          "type": "array"
+        }
+      },
+      "title": "TableTotal",
+      "type": "object"
+    },
+    "TextBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockRepeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1,
+          "title": "Width"
+        },
+        "type": {
+          "const": "text",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "align": {
+          "default": "left",
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ],
+          "title": "Align",
+          "type": "string"
+        },
+        "size": {
+          "default": "normal",
+          "enum": [
+            "small",
+            "normal",
+            "large"
+          ],
+          "title": "Size",
+          "type": "string"
+        },
+        "tone": {
+          "default": "normal",
+          "enum": [
+            "normal",
+            "muted",
+            "callout"
+          ],
+          "title": "Tone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "TextBlock",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Title"
+    },
+    "subtitle": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Subtitle"
+    },
+    "enabled": {
+      "default": true,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "when": {
+      "default": null,
+      "title": "When"
+    },
+    "repeat": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Repeat"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "layout": {
+      "default": "default",
+      "enum": [
+        "default",
+        "cover",
+        "toc"
+      ],
+      "title": "Layout",
+      "type": "string"
+    },
+    "toc_depth": {
+      "default": 1,
+      "maximum": 2,
+      "minimum": 1,
+      "title": "Toc Depth",
+      "type": "integer"
+    },
+    "header": {
+      "default": true,
+      "title": "Header",
+      "type": "boolean"
+    },
+    "footer": {
+      "default": true,
+      "title": "Footer",
+      "type": "boolean"
+    },
+    "background": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Background"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Background"
+    },
+    "blocks": {
+      "default": [],
+      "items": {
+        "anyOf": [
+          {
+            "discriminator": {
+              "mapping": {
+                "chart": "#/$defs/ChartBlock",
+                "divider": "#/$defs/DividerBlock",
+                "heading": "#/$defs/HeadingBlock",
+                "image": "#/$defs/ImageBlock",
+                "kv": "#/$defs/KVBlock",
+                "metrics": "#/$defs/MetricsBlock",
+                "spacer": "#/$defs/SpacerBlock",
+                "table": "#/$defs/TableBlock",
+                "text": "#/$defs/TextBlock"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeadingBlock"
+              },
+              {
+                "$ref": "#/$defs/TextBlock"
+              },
+              {
+                "$ref": "#/$defs/MetricsBlock"
+              },
+              {
+                "$ref": "#/$defs/TableBlock"
+              },
+              {
+                "$ref": "#/$defs/ChartBlock"
+              },
+              {
+                "$ref": "#/$defs/ImageBlock"
+              },
+              {
+                "$ref": "#/$defs/KVBlock"
+              },
+              {
+                "$ref": "#/$defs/SpacerBlock"
+              },
+              {
+                "$ref": "#/$defs/DividerBlock"
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "include"
+            ],
+            "properties": {
+              "include": {
+                "type": "string",
+                "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+              }
+            },
+            "additionalProperties": true
+          }
+        ]
+      },
+      "title": "Blocks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "title": "reportkit page",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

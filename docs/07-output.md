@@ -1,0 +1,97 @@
+# 07. 출력 포맷
+
+같은 템플릿과 데이터로 4개 포맷을 만듭니다. 값과 숫자 포맷은 모두 같고, 배치는 각 포맷에 맞게 조정됩니다.
+
+| | HTML | PDF | DOCX | PPTX |
+|---|---|---|---|---|
+| 용지 | A4 등 (화면에서는 카드) | `page_setup` | `page_setup` | `slide` (16:9 / 4:3 / paper) |
+| 페이지 = | 카드 하나 | 1쪽 이상 (넘치면 다음 쪽) | Word 구역 하나 | 슬라이드 1장 이상 (넘치면 `(계속)`) |
+| 차트 | SVG (선명, 확대 가능) | PNG 220dpi | PNG 200dpi | **네이티브 차트 (편집 가능)** |
+| 목차 쪽 번호 | 페이지 순번 | 실제 쪽 번호 + 책갈피 | Word가 열 때 갱신 | 실제 슬라이드 번호 |
+| 머리글/바닥글 | 카드 위·아래 | O | Word 머리글/바닥글 | 슬라이드 위·아래 |
+| 배경 이미지 | O | O | O (머리글 안 텍스트 뒤 그림) | O |
+| 편집 | 브라우저 | - | Word에서 자유롭게 | PowerPoint에서 자유롭게 |
+| 단일 파일 | 이미지·차트 모두 포함 | O | O | O |
+
+## HTML
+
+- 이미지·차트·CSS가 모두 들어간 **파일 하나**입니다. 메일 첨부나 사내 포털 게시에 좋습니다.
+- 화면에서는 용지 모양 카드로 보이고, 폭이 860px 이하(휴대폰)면 한 열로 바뀝니다.
+- 화면용 파일입니다. 인쇄·배포용으로는 PDF를 쓰세요.
+
+## PDF
+
+두 가지 엔진이 있습니다.
+
+| | `reportlab` (기본) | `chrome` |
+|---|---|---|
+| 필요한 것 | pip 패키지 + 한글 TTF 글꼴 | Chrome/Chromium + playwright |
+| Linux 서버/컨테이너 | **적합** (가볍고 빠름) | 무거움 (브라우저 프로세스) |
+| 목차 쪽 번호·책갈피 | O | X |
+| 머리글/바닥글 배경 이미지, 페이지 배경 | O | 텍스트·로고·배경색만 |
+| 모양 | 테마 기반 별도 구현 | HTML과 똑같음 |
+
+```bash
+reportkit render ... -f pdf                       # reportlab
+reportkit render ... -f pdf --pdf-engine chrome   # chrome
+REPORTKIT_PDF_ENGINE=chrome reportkit render ...  # 환경변수로 기본값 변경
+```
+
+```python
+report.render(data, formats=["pdf"], options={"pdf_engine": "chrome"})
+```
+
+Chrome 엔진의 Chrome 위치는 `REPORTKIT_CHROME` 환경변수로 지정할 수 있습니다.
+
+### 한글 글꼴
+
+ReportLab은 **TrueType(.ttf) 글꼴만** PDF에 넣을 수 있습니다. Noto Sans CJK처럼 .otf/.ttc(CFF) 글꼴은 쓸 수 없습니다.
+
+글꼴은 다음 순서로 찾습니다.
+
+1. 테마 `fonts.pdf_regular` / `fonts.pdf_bold` (TTF 경로)
+2. 환경변수 `REPORTKIT_PDF_FONT` / `REPORTKIT_PDF_FONT_BOLD`
+3. `reportkit/fonts/*.ttf` (파일 이름에 bold가 있으면 굵은 글꼴)
+4. 시스템 경로: 나눔고딕(`/usr/share/fonts/truetype/nanum/` 등), Noto Sans KR TTF, 맑은 고딕(`C:/Windows/Fonts/malgun.ttf`)
+5. `fc-list`로 찾은 한글 .ttf
+
+| 환경 | 할 일 |
+|---|---|
+| Windows | 없음 (맑은 고딕 자동 사용) |
+| Ubuntu/Debian | `sudo apt install fonts-nanum` |
+| RHEL/Rocky | `sudo dnf install google-nanum-fonts` 또는 TTF를 `reportkit/fonts/`에 복사 |
+| Docker | 저장소의 `Dockerfile` 참고 |
+
+하나도 찾지 못하면 내장 CID 글꼴로 만들고 경고를 출력합니다. 이 경우 글꼴이 PDF에 들어가지 않아 뷰어에 따라 한글이 깨질 수 있으니, 서버에는 반드시 TTF를 설치하세요.
+
+## DOCX
+
+- 페이지 제목은 Word **제목 1** 스타일이고, heading은 제목 2~4입니다. 탐색 창과 목차에 잡힙니다.
+- 페이지마다 Word **구역**(section)이 나뉘어서, 페이지별 머리글/바닥글/배경이 다를 수 있습니다.
+- 목차는 Word 목차 필드입니다. 쪽 번호는 Word가 파일을 열 때 갱신합니다(Word가 업데이트할지 물어봄). 비어 있으면 목차를 마우스 오른쪽 버튼으로 눌러 **필드 업데이트**를 선택하세요. LibreOffice에서는 **도구 → 업데이트 → 모두 업데이트**를 선택합니다.
+- 글꼴은 테마 `fonts.office`(기본 맑은 고딕)로 지정됩니다. 그 글꼴이 없는 PC에서는 Word가 대체 글꼴을 씁니다.
+
+## PPTX
+
+- 슬라이드 크기는 `page_setup.slide`: `16:9`(기본), `4:3`, `paper`(용지와 같은 크기, 예: A4 세로)입니다.
+- **같은 페이지 정의를 슬라이드에 맞게 자동으로 배치합니다.** 블록마다 필요한 높이를 계산하고, 차트·이미지처럼 늘어날 수 있는 블록이 남는 공간을 나눠 가집니다.
+- 내용이 한 장에 안 들어가면 `제목 (계속)` 슬라이드가 자동으로 생깁니다. 긴 표는 행 단위로 나뉘고 머리글이 반복됩니다. 슬라이드 끝에 heading만 남지 않도록 다음 장으로 넘깁니다.
+- 차트는 PowerPoint 네이티브 차트라서 **"데이터 편집"으로 값을 고칠 수 있습니다.** `compact_ko` 포맷은 Excel 서식으로 표현할 수 없어서 값을 억/만 단위로 나눠 넣고 단위를 서식에 붙입니다.
+- 목차 슬라이드의 항목을 클릭하면 해당 슬라이드로 이동합니다(슬라이드 쇼 모드).
+
+PPTX를 발표용으로 다듬으려면, 슬라이드용 페이지를 따로 만들고 프로필로 묶는 방법이 좋습니다.
+
+```yaml
+profiles:
+  deck: [cover, summary_slide, regions_slide]
+  document: [cover, toc, summary, products, region, appendix]
+```
+
+```bash
+reportkit render report.yaml -d data.json -f pptx --profile deck
+reportkit render report.yaml -d data.json -f pdf,docx --profile document
+```
+
+## 미리 보기 차이
+
+LibreOffice로 DOCX/PPTX를 열면 Office와 조금 다르게 보일 수 있습니다(글꼴 대체, 목차 필드 미갱신, 가로 막대 차트 축 위치 등). 최종 확인은 Word/PowerPoint에서 하세요.

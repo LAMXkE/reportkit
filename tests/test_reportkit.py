@@ -380,3 +380,97 @@ def test_pdf_font_fallback_warns(tmp_path, monkeypatch):
         assert any("fonts-nanum" in w for w in rep.last_warnings)
     finally:
         pdf_fonts.register_fonts.cache_clear()
+
+
+def test_strict_catches_data_typo(tmp_path):
+    tpl = {
+        "report": {"title": "t"},
+        "pages": [
+            {
+                "id": "p",
+                "blocks": [
+                    {"type": "chart", "chart": "bar", "data": "montly", "x": "m", "series": [{"field": "v"}]},
+                    {"type": "text", "when": "{{ optional is defined }}", "text": "선택 데이터"},
+                ],
+            }
+        ],
+    }
+    path = tmp_path / "r.yaml"
+    path.write_text(yaml.safe_dump(tpl, allow_unicode=True), encoding="utf-8")
+    rep = Report.load(path)
+    with pytest.raises(ResolveError, match="montly"):
+        rep.build({"monthly": []}, strict=True)
+    doc = rep.build({"montly": [{"m": "1", "v": 1}]}, strict=True)  # 'is defined' 는 strict 에서도 안전
+    assert [b.kind for b in doc.pages[0].blocks] == ["chart"]
+
+
+def test_render_bytes():
+    rep = Report.load(EXAMPLE)
+    pdf = rep.render_bytes(DATA, "pdf", profile="executive")
+    assert pdf[:5] == b"%PDF-"
+    assert rep.render_bytes(DATA, "pptx", profile="executive")[:2] == b"PK"
+
+
+def test_data_values_are_not_evaluated(tmp_path):
+    """데이터 안의 {{ }} 는 템플릿으로 실행되지 않는다."""
+    tpl = {
+        "report": {"title": "t"},
+        "pages": [
+            {
+                "id": "p",
+                "blocks": [
+                    {"type": "metrics", "items": "kpis"},
+                    {"type": "text", "text": "{{ note }}"},
+                ],
+            }
+        ],
+    }
+    path = tmp_path / "r.yaml"
+    path.write_text(yaml.safe_dump(tpl, allow_unicode=True), encoding="utf-8")
+    data = {"secret": "S3CRET", "note": "{{ secret }}", "kpis": [{"label": "{{ secret }}", "value": 1}]}
+    doc = Report.load(path).build(data)
+    metric, text = doc.pages[0].blocks
+    assert metric.items[0].label == "{{ secret }}"
+    assert text.paragraphs[0].plain == "{{ secret }}"
+
+
+# ------------------------------------------------------------ 예제 / init / schema
+@pytest.mark.parametrize("name", ["monthly_sales", "block_catalog"])
+def test_examples_render_strict(tmp_path, name):
+    folder = ROOT / "examples" / name
+    res = Report.load(folder / "report.yaml").render(
+        folder / "data.json", formats=["html", "pptx", "docx", "pdf"], out_dir=tmp_path, strict=True
+    )
+    assert all(p.stat().st_size > 5000 for p in res.values())
+
+
+def test_init_and_schema(tmp_path):
+    from reportkit.cli import main
+
+    target = tmp_path / "new"
+    assert main(["init", str(target)]) == 0
+    assert main(["init", str(target)]) == 2  # 비어 있지 않은 폴더
+    res = Report.load(target / "report.yaml").render(
+        target / "data.json", formats=["html"], out_dir=tmp_path, strict=True
+    )
+    assert res["html"].exists()
+
+    jsonschema = pytest.importorskip("jsonschema")
+    schemas = {p.name: json.loads(p.read_text(encoding="utf-8")) for p in (target / "schemas").glob("*.json")}
+    for yml in [target / "report.yaml", EXAMPLE, ROOT / "examples" / "block_catalog" / "report.yaml"]:
+        jsonschema.validate(yaml.safe_load(yml.read_text(encoding="utf-8")), schemas["report.schema.json"])
+    for yml in list((target / "pages").glob("*.yaml")) + list((EXAMPLE.parent / "pages").glob("*.yaml")):
+        jsonschema.validate(yaml.safe_load(yml.read_text(encoding="utf-8")), schemas["page.schema.json"])
+    jsonschema.validate(
+        yaml.safe_load((ROOT / "reportkit/themes/dark-green.yaml").read_text(encoding="utf-8")),
+        schemas["theme.schema.json"],
+    )
+
+
+def test_committed_schemas_up_to_date():
+    """schema.py 를 고쳤으면 `reportkit schema -o schemas` 로 다시 내보내야 한다."""
+    from reportkit.schema_export import build_schemas
+
+    for name, schema in build_schemas().items():
+        committed = json.loads((ROOT / "schemas" / name).read_text(encoding="utf-8"))
+        assert committed == schema, f"schemas/{name} 이 오래됨: reportkit schema -o schemas 실행"

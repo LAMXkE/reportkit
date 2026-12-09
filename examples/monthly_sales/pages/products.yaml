@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
 id: products
 title: 제품별 실적
 blocks:

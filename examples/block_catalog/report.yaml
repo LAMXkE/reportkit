@@ -1,0 +1,154 @@
+# yaml-language-server: $schema=../../schemas/report.schema.json
+# 블록 카탈로그: 모든 블록 종류와 주요 옵션을 한 리포트에 모은 예제.
+#   reportkit render examples/block_catalog/report.yaml -d examples/block_catalog/data.json -f all -o out
+report:
+  id: block-catalog
+  title: 블록 카탈로그
+  subtitle: reportkit 의 모든 블록과 옵션
+  author: reportkit
+  date: "{{ today }}"
+  logo: logo.png
+
+page_setup: { size: A4, margin_mm: 16, slide: "16:9" }
+
+header:
+  left: "{{ report.title }}"
+  right: "{{ today }}"
+footer:
+  left: docs/04-blocks.md 참고
+  right: "{page} / {pages}"
+
+pages:
+  - id: cover
+    layout: cover
+    title: 블록 카탈로그
+    subtitle: EXAMPLES
+
+  - id: toc
+    layout: toc
+    title: 목차
+    toc_depth: 2
+
+  # ---------------------------------------------------------------- 텍스트
+  - id: text
+    title: heading · text · divider · spacer
+    blocks:
+      - { type: heading, level: 1, text: "heading level 1" }
+      - { type: heading, level: 2, text: "heading level 2 (기본값)" }
+      - { type: heading, level: 3, text: "heading level 3" }
+      - type: text
+        text: |
+          일반 문단입니다. **굵게** 표시할 수 있고, {{ company }} 처럼 데이터 값을 넣을 수 있습니다.
+          줄바꿈 한 번은 같은 문단으로 이어지고,
+
+          빈 줄을 넣으면 새 문단이 됩니다.
+          - 글머리표 항목 1
+          - 글머리표 항목 2
+      - { type: divider }
+      - { type: text, tone: muted, size: small, text: "tone: muted, size: small — 주석이나 출처 표기용" }
+      - { type: spacer, size: 0.2 }
+      - { type: text, tone: callout, text: "**tone: callout** — 강조 상자. 요약이나 경고에 씁니다." }
+      - { type: text, align: center, size: large, text: "align: center, size: large" }
+
+  # ---------------------------------------------------------------- 지표
+  - id: metrics
+    title: metrics (KPI 카드)
+    blocks:
+      - type: heading
+        text: YAML 에 직접 적기
+      - type: metrics
+        items:
+          - { label: 매출, value: "{{ kpi.revenue }}", format: compact_ko, delta: 0.12, delta_label: 전년 대비 }
+          - { label: 비용, value: "{{ kpi.cost }}", format: compact_ko, delta: 0.05, good: down, delta_label: "증가 = 나쁨" }
+          - { label: 이익률, value: "{{ kpi.margin }}", format: percent:1, note: 목표 30% }
+      - type: heading
+        text: 데이터 리스트를 그대로 넣기 (columns 지정)
+      - type: metrics
+        items: kpi_list
+        columns: 2
+
+  # ---------------------------------------------------------------- 표
+  - id: tables
+    title: table
+    blocks:
+      - type: table
+        title: 정렬 · 계산 컬럼 · 합계
+        data: sales
+        sort_by: -amount
+        columns:
+          - { field: name, label: 품목, width: 3 }
+          - { field: qty, label: 수량, format: number, width: 1 }
+          - { field: amount, label: 금액, format: won, width: 2 }
+          - { label: 단가, value: "{{ row.amount / row.qty }}", format: won, width: 2 }
+          - { field: rate, label: 증감, format: +percent:1, width: 1.5 }
+        total: { label: 합계, sum: [qty, amount] }
+      - type: table
+        width: 1/2
+        title: columns 생략 (키 자동)
+        data: simple
+        max_rows: 3
+      - type: table
+        width: 1/2
+        title: dict 데이터 → key/value
+        data: settings
+        striped: false
+
+  # ---------------------------------------------------------------- 차트
+  - id: charts
+    title: chart
+    blocks:
+      - { type: chart, width: 1/2, chart: bar, title: bar, data: monthly, x: month,
+          series: [{ field: a, label: A }, { field: b, label: B }], value_format: compact_ko, height: 2.4 }
+      - { type: chart, width: 1/2, chart: stacked_bar, title: stacked_bar, data: monthly, x: month,
+          series: [{ field: a, label: A }, { field: b, label: B }], value_format: compact_ko, height: 2.4 }
+      - { type: chart, width: 1/2, chart: line, title: "line + show_values", data: monthly, x: month,
+          series: [{ field: a, label: A }], value_format: compact_ko, show_values: true, height: 2.4 }
+      - { type: chart, width: 1/2, chart: area, title: area, data: monthly, x: month,
+          series: [{ field: a, label: A }, { field: b, label: B, color: "#E07A1F" }], value_format: compact_ko, height: 2.4 }
+      - { type: chart, width: 1/2, chart: hbar, title: hbar, data: sales, x: name,
+          series: [{ field: amount, label: 금액 }], value_format: compact_ko, show_values: true, legend: false, height: 2.4 }
+      - { type: chart, width: 1/2, chart: pie, title: pie, data: share, x: name,
+          series: [{ field: v }], height: 2.4 }
+      - { type: chart, width: 1/2, chart: donut, title: "donut (가운데 = 합계)", data: share, x: name,
+          series: [{ field: v, label: 비중 }], height: 2.4 }
+
+  # ---------------------------------------------------------------- 이미지 · kv
+  - id: images
+    title: image · kv · 블록 repeat
+    blocks:
+      - { type: heading, text: "파일 경로 · align · height" }
+      - { type: image, width: 1/3, src: logo.png, height: 0.6, align: left, caption: "align: left" }
+      - { type: image, width: 1/3, src: logo.png, height: 0.6, caption: "align: center" }
+      - { type: image, width: 1/3, src: logo.png, height: 0.6, align: right, caption: "align: right" }
+      - { type: heading, text: "데이터의 base64 이미지 + repeat (갤러리)" }
+      - type: image
+        repeat: { over: photos, as: ph }
+        width: 1/4
+        src: "{{ ph.src }}"
+        fit: cover
+        height: 1.0
+        border: true
+        caption: "{{ loop.index }}. {{ ph.name }}"
+      - { type: heading, text: kv }
+      - type: kv
+        columns: 2
+        items:
+          - { label: 회사, value: "{{ company }}" }
+          - { label: 기준일, value: "{{ today }}", format: "date:%Y년 %m월 %d일" }
+          - { label: 매출, value: "{{ kpi.revenue }}", format: currency }
+          - { label: 이익률, value: "{{ kpi.margin }}", format: percent:1 }
+
+  # ---------------------------------------------------------------- 조건
+  - id: conditional
+    title: when (조건부 블록)
+    blocks:
+      - type: text
+        when: "{{ kpi.margin >= 0.3 }}"
+        tone: callout
+        text: "이익률이 30% 이상일 때만 보이는 문구"
+      - type: text
+        when: "{{ kpi.margin < 0.3 }}"
+        tone: callout
+        text: "이익률이 30% 미만일 때만 보이는 문구"
+      - type: text
+        text: "{% if alerts %}경고 {{ alerts | length }}건: {{ alerts | join(', ') }}{% else %}경고 없음{% endif %}"

@@ -1,0 +1,106 @@
+# 01. 시작하기
+
+## 설치
+
+Python 3.12 이상이 필요합니다.
+
+### Windows
+
+```powershell
+cd D:\KJS\사이드프로젝트\reportkit
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"
+```
+
+`scripts\windows_test.bat`를 더블클릭하면 가상환경 생성, 설치, 테스트, 샘플 출력까지 한 번에 실행되고 결과가 `test_log.txt`에 남습니다.
+
+Windows에서는 PDF 한글 글꼴로 `맑은 고딕`(C:\Windows\Fonts\malgun.ttf)을 자동으로 사용하므로 추가 설치가 필요 없습니다.
+
+콘솔에서 한글이 깨지면 다음을 실행합니다.
+
+```powershell
+$env:PYTHONUTF8 = "1"
+chcp 65001
+```
+
+### Linux (서버)
+
+```bash
+sudo apt install fonts-nanum          # PDF 한글 글꼴 (RHEL 계열: dnf install google-nanum-fonts)
+python3.12 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+pytest -q
+```
+
+Docker로 배포할 때는 저장소의 `Dockerfile`을 참고하세요. 나눔 글꼴이 포함되어 있습니다.
+
+### 선택 기능
+
+| 설치 | 용도 |
+|---|---|
+| `pip install -e ".[chrome]"` + `playwright install chromium` | Chrome으로 인쇄하는 PDF 엔진 (HTML과 똑같은 모양). 기본 엔진은 필요 없음 |
+| `pip install -e ".[dev]"` | pytest, pypdf, ruff (개발·테스트) |
+
+## 첫 리포트
+
+```bash
+reportkit init my-report
+reportkit render my-report/report.yaml -d my-report/data.json -f all -o my-report/out
+```
+
+`my-report/out`에 `my-report.html / .pdf / .docx / .pptx`가 생깁니다.
+
+```
+my-report/
+├─ report.yaml          리포트 정의: 메타 정보, 용지, 테마, 머리글/바닥글, 페이지 순서
+├─ pages/
+│  └─ summary.yaml      페이지 하나 = 파일 하나 (include 로 불러옴)
+├─ data.json            값 (JSON)
+└─ schemas/             에디터 자동완성용 JSON Schema
+```
+
+### 수정해 보기
+
+1. `data.json`의 `items`에 항목을 하나 추가하고 다시 실행 → 요약 표·차트에 반영되고, 항목 상세 페이지가 하나 늘어납니다.
+2. `report.yaml`의 `theme: default`를 `theme: { extends: default, colors: { primary: "#B91C1C" } }`로 바꿔 보세요.
+3. 특정 페이지 빼기: `reportkit render ... --off items`
+
+## 에디터 설정 (자동완성 · 오류 표시)
+
+VS Code에 **YAML** 확장(Red Hat)을 설치하면, `reportkit init`이 만든 파일 첫 줄의 주석을 읽어 키 자동완성과 오타 표시를 해 줍니다.
+
+```yaml
+# yaml-language-server: $schema=schemas/report.schema.json
+```
+
+기존 프로젝트에서는 스키마 파일을 직접 만듭니다.
+
+```bash
+reportkit schema -o schemas
+```
+
+| 파일 | 붙일 곳 |
+|---|---|
+| `report.schema.json` | `report.yaml` |
+| `page.schema.json` | `pages/*.yaml` (페이지 하나짜리 파일) |
+| `theme.schema.json` | 테마 YAML |
+
+`.vscode/settings.json`에 한 번만 적어 두면 파일마다 주석을 달지 않아도 됩니다.
+
+```json
+{
+  "yaml.schemas": {
+    "./schemas/report.schema.json": ["**/report.yaml"],
+    "./schemas/page.schema.json": ["**/pages/*.yaml"]
+  }
+}
+```
+
+## 작업 순서 (권장)
+
+1. **데이터 모양부터 정하기**: 리포트에 들어갈 값을 JSON 하나로 모읍니다. 집계는 가능하면 데이터를 만드는 쪽(SQL, 서비스)에서 끝냅니다.
+2. **페이지 나누기**: 페이지마다 `pages/xxx.yaml`을 만들고 `report.yaml`에서 순서를 정합니다.
+3. **블록 배치**: `width: 1/2`처럼 너비를 주면 한 줄에 나란히 놓입니다.
+4. **확인**: `reportkit pages report.yaml -d data.json`으로 어떤 페이지가 나오는지 보고, `-f html`로 빠르게 확인한 뒤 마지막에 `-f all`을 실행합니다.
+5. **검증**: `--strict`를 붙이면 데이터에 없는 값을 참조할 때 오류가 납니다. 템플릿 오타를 잡는 데 좋습니다.

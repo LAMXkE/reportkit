@@ -1,0 +1,8 @@
+{
+  "yaml.schemas": {
+    "./schemas/report.schema.json": ["**/report.yaml"],
+    "./schemas/page.schema.json": ["**/pages/*.yaml"],
+    "./schemas/theme.schema.json": ["**/themes/*.yaml"]
+  },
+  "files.encoding": "utf8"
+}

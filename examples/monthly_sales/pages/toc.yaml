@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
 # 목차: 이 페이지 뒤에 나오는(출력되는) 페이지 제목이 자동으로 들어간다.
 # toc_depth: 2 로 하면 페이지 안 heading 도 포함.
 id: toc

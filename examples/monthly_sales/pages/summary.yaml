@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
 id: summary
 title: 핵심 요약
 subtitle: "{{ period.label }} 기준 누적 실적"

@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../schemas/page.schema.json
+id: summary
+title: 요약
+blocks:
+  - type: metrics
+    items:
+      - { label: 총 매출, value: "{{ items | sum_by('amount') }}", format: compact_ko }
+      - { label: 항목 수, value: "{{ items | length }}", format: number }
+
+  - type: chart
+    width: 1/2
+    chart: bar
+    title: 항목별 매출
+    data: items
+    x: name
+    series: [{ field: amount, label: 매출 }]
+    value_format: compact_ko
+
+  - type: table
+    width: 1/2
+    title: 항목 목록
+    data: items
+    sort_by: -amount
+    columns:
+      - { field: name, label: 이름, width: 2 }
+      - { field: owner, label: 담당 }
+      - { field: amount, label: 매출, format: compact_ko }
+    total: { sum: [amount] }

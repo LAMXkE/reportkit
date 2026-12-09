@@ -21,7 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 chrome = ["playwright>=1.40"]   # 선택 PDF 엔진 (헤드리스 Chrome)
-dev = ["pytest>=8", "pypdf>=4", "ruff>=0.5", "playwright>=1.40"]
+dev = ["pytest>=8", "pypdf>=4", "ruff>=0.5", "jsonschema>=4", "playwright>=1.40"]
 
 [project.scripts]
 reportkit = "reportkit.cli:main"
@@ -30,7 +30,7 @@ reportkit = "reportkit.cli:main"
 include = ["reportkit*"]
 
 [tool.setuptools.package-data]
-reportkit = ["themes/*.yaml", "fonts/*", "renderers/templates/*", "renderers/templates/blocks/*"]
+reportkit = ["themes/*.yaml", "fonts/*", "starter/*", "starter/pages/*", "renderers/templates/*", "renderers/templates/blocks/*"]
 
 [tool.ruff]
 line-length = 110

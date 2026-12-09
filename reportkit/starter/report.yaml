@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=schemas/report.schema.json
+# reportkit 시작 템플릿. `reportkit render report.yaml -d data.json -f all` 로 출력해 보세요.
+report:
+  id: my-report
+  title: "{{ title }}"
+  author: "{{ author }}"
+  date: "{{ date }}"
+
+page_setup: { size: A4, margin_mm: 18 }
+theme: default
+
+footer:
+  left: "{{ title }}"
+  right: "{page} / {pages}"
+
+pages:
+  - id: cover
+    layout: cover
+    title: "{{ title }}"
+    subtitle: "{{ period }}"
+
+  - include: pages/summary.yaml
+
+  - id: items
+    title: "{{ item.name }} 상세"
+    repeat: { over: items, as: item }       # items 항목마다 한 페이지
+    blocks:
+      - type: kv
+        items:
+          - { label: 담당, value: "{{ item.owner }}" }
+          - { label: 매출, value: "{{ item.amount }}", format: won }

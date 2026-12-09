@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
 # regions 리스트의 항목마다 페이지가 하나씩 생긴다 (id: region-1, region-2, ...).
 # 블록 안에서는 `region` 으로 현재 항목에 접근.
 id: region
