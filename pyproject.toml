@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reportkit"
+version = "0.1.0"
+description = "YAML 템플릿 + JSON 데이터로 HTML/PDF/DOCX/PPTX 리포트 생성 (JasperReports 대체)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "pyyaml>=6",
+  "jinja2>=3.1",
+  "pydantic>=2.5",
+  "matplotlib>=3.7",
+  "pillow>=10",
+  "python-docx>=1.1",
+  "python-pptx>=1.0",
+  "reportlab>=4.0",     # 기본 PDF 엔진
+]
+
+[project.optional-dependencies]
+chrome = ["playwright>=1.40"]   # 선택 PDF 엔진 (헤드리스 Chrome)
+dev = ["pytest>=8", "pypdf>=4", "ruff>=0.5", "playwright>=1.40"]
+
+[project.scripts]
+reportkit = "reportkit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["reportkit*"]
+
+[tool.setuptools.package-data]
+reportkit = ["themes/*.yaml", "fonts/*", "renderers/templates/*", "renderers/templates/blocks/*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"

@@ -1,0 +1,9 @@
+<div class="text text--{{ block.size }} text--{{ block.tone }}" style="text-align: {{ block.align }}">
+{% set ns = namespace(in_list=false) %}
+{% for p in block.paragraphs %}
+  {% if p.bullet and not ns.in_list %}<ul>{% set ns.in_list = true %}{% endif %}
+  {% if not p.bullet and ns.in_list %}</ul>{% set ns.in_list = false %}{% endif %}
+  {% if p.bullet %}<li>{{ rich(p) }}</li>{% else %}<p>{{ rich(p) }}</p>{% endif %}
+{% endfor %}
+{% if ns.in_list %}</ul>{% endif %}
+</div>

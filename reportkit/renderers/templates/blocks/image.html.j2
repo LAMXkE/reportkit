@@ -1,0 +1,8 @@
+<figure class="image image--{{ block.align }}{{ ' image--border' if block.border }}">
+  {% if block.fit == "cover" %}
+  <img src="{{ image_uri(block) }}" style="width: 100%; height: {{ block.height }}in; object-fit: cover" alt="{{ block.caption or '' }}">
+  {% else %}
+  <img src="{{ image_uri(block) }}" style="max-height: {{ block.height }}in" alt="{{ block.caption or '' }}">
+  {% endif %}
+  {% if block.caption %}<figcaption>{{ block.caption }}</figcaption>{% endif %}
+</figure>

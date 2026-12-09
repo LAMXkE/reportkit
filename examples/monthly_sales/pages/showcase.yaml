@@ -1,0 +1,26 @@
+# 이미지 갤러리: featured 리스트 항목마다 이미지 블록 하나 (블록 repeat)
+# 이미지는 데이터 JSON 에 base64(data URI) 로 들어 있다. 파일 경로를 넣어도 된다.
+id: showcase
+title: 주력 제품
+when: "{{ featured }}"
+blocks:
+  - type: image
+    repeat: { over: featured, as: p }
+    width: 1/3
+    src: "{{ p.image }}"
+    fit: cover               # 같은 크기 썸네일로 잘라 맞춤
+    height: 1.6
+    border: true
+    caption: "{{ p.name }}"
+
+  - type: table
+    data: featured
+    columns:
+      - { field: name, label: 제품, width: 2 }
+      - { field: tag, label: 구분, width: 1, align: center }
+      - { field: desc, label: 비고, width: 4 }
+
+  - type: text
+    size: small
+    tone: muted
+    text: 제품 이미지는 예시용 일러스트입니다.

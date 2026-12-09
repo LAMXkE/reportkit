@@ -1,0 +1,811 @@
+"""DOCX 렌더러 (python-docx).
+
+- 페이지 하나 = 페이지 나누기로 구분된 구간. 페이지 제목은 Word '제목 1' 스타일 → 탐색 창/목차에 잡힌다.
+- width < 1 인 블록들은 테두리 없는 레이아웃 표의 셀에 나란히 배치된다.
+- 차트는 matplotlib PNG (HTML/PDF 와 같은 모양).
+"""
+
+from __future__ import annotations
+
+import copy
+import io
+import math
+import re
+from pathlib import Path
+
+from docx import Document as new_docx
+from docx.enum.section import WD_ORIENT, WD_SECTION
+from docx.enum.style import WD_STYLE_TYPE
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_TAB_LEADER
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Mm, Pt, RGBColor
+
+from ..charts import render_chart
+from ..images import ImageData, fit_image, solid
+from ..ir import (
+    RKV,
+    Document,
+    RChart,
+    RDivider,
+    RHeading,
+    RImage,
+    RMetrics,
+    RSpacer,
+    RTable,
+    RText,
+)
+from ..layout import group_rows
+from ..theme import Theme
+from . import Renderer
+
+ALIGN = {
+    "left": WD_ALIGN_PARAGRAPH.LEFT,
+    "center": WD_ALIGN_PARAGRAPH.CENTER,
+    "right": WD_ALIGN_PARAGRAPH.RIGHT,
+    "justify": WD_ALIGN_PARAGRAPH.JUSTIFY,
+}
+
+
+# ------------------------------------------------------------------ XML 도우미
+def _hex(c: str) -> str:
+    return c.lstrip("#").upper()
+
+
+def _rgb(c: str) -> RGBColor:
+    return RGBColor.from_string(_hex(c))
+
+
+def _set_east_asian(rpr_owner, font: str) -> None:
+    rpr = rpr_owner.get_or_add_rPr()
+    rfonts = rpr.find(qn("w:rFonts"))
+    if rfonts is None:
+        rfonts = OxmlElement("w:rFonts")
+        rpr.insert(0, rfonts)
+    for attr in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
+        rfonts.set(qn(attr), font)
+    for attr in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
+        rfonts.attrib.pop(qn(attr), None)
+
+
+def _shade(cell, color: str) -> None:
+    tcpr = cell._tc.get_or_add_tcPr()
+    for old in tcpr.findall(qn("w:shd")):
+        tcpr.remove(old)
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), _hex(color))
+    tcpr.append(shd)
+
+
+def _cell_borders(cell, **edges: tuple[str, int] | None) -> None:
+    """edges: top=(color, size_eighths_pt) / None 이면 테두리 없음."""
+    tcpr = cell._tc.get_or_add_tcPr()
+    borders = tcpr.find(qn("w:tcBorders"))
+    if borders is None:
+        borders = OxmlElement("w:tcBorders")
+        tcpr.append(borders)
+    for side, spec in edges.items():
+        el = borders.find(qn(f"w:{side}"))
+        if el is None:
+            el = OxmlElement(f"w:{side}")
+            borders.append(el)
+        if spec is None:
+            el.set(qn("w:val"), "nil")
+        else:
+            color, size = spec
+            el.set(qn("w:val"), "single")
+            el.set(qn("w:sz"), str(size))
+            el.set(qn("w:color"), _hex(color))
+
+
+def _table_no_borders(table) -> None:
+    tblpr = table._tbl.tblPr
+    borders = OxmlElement("w:tblBorders")
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{side}")
+        el.set(qn("w:val"), "nil")
+        borders.append(el)
+    tblpr.append(borders)
+
+
+def _table_cell_margins(table, top=40, bottom=40, left=80, right=80) -> None:
+    tblpr = table._tbl.tblPr
+    mar = OxmlElement("w:tblCellMar")
+    for side, v in (("top", top), ("left", left), ("bottom", bottom), ("right", right)):
+        el = OxmlElement(f"w:{side}")
+        el.set(qn("w:w"), str(v))
+        el.set(qn("w:type"), "dxa")
+        mar.append(el)
+    tblpr.append(mar)
+
+
+def _fixed_widths(table, widths_in: list[float]) -> None:
+    table.autofit = False
+    tblpr = table._tbl.tblPr
+    layout = OxmlElement("w:tblLayout")
+    layout.set(qn("w:type"), "fixed")
+    tblpr.append(layout)
+    for row in table.rows:
+        for cell, w in zip(row.cells, widths_in):
+            cell.width = Inches(w)
+    for col, w in zip(table.columns, widths_in):
+        col.width = Inches(w)
+
+
+def _repeat_header(row) -> None:
+    trpr = row._tr.get_or_add_trPr()
+    el = OxmlElement("w:tblHeader")
+    el.set(qn("w:val"), "true")
+    trpr.append(el)
+
+
+def _cant_split(row) -> None:
+    trpr = row._tr.get_or_add_trPr()
+    trpr.append(OxmlElement("w:cantSplit"))
+
+
+def _para_bottom_border(p, color: str, size: int = 6) -> None:
+    ppr = p._p.get_or_add_pPr()
+    bdr = OxmlElement("w:pBdr")
+    el = OxmlElement("w:bottom")
+    el.set(qn("w:val"), "single")
+    el.set(qn("w:sz"), str(size))
+    el.set(qn("w:space"), "1")
+    el.set(qn("w:color"), _hex(color))
+    bdr.append(el)
+    ppr.append(bdr)
+
+
+def _field(paragraph, instr: str) -> None:
+    fld = OxmlElement("w:fldSimple")
+    fld.set(qn("w:instr"), instr)
+    r = OxmlElement("w:r")
+    t = OxmlElement("w:t")
+    t.text = "1"
+    r.append(t)
+    fld.append(r)
+    paragraph._p.append(fld)
+
+
+def _style_border(style, color: str) -> None:
+    ppr = style.element.get_or_add_pPr()
+    bdr = OxmlElement("w:pBdr")
+    el = OxmlElement("w:bottom")
+    for k, v in (("w:val", "single"), ("w:sz", "12"), ("w:space", "4"), ("w:color", _hex(color))):
+        el.set(qn(k), v)
+    bdr.append(el)
+    ppr.append(bdr)
+
+
+def _para_border(p, side: str, color: str, size: int = 4) -> None:
+    ppr = p._p.get_or_add_pPr()
+    bdr = OxmlElement("w:pBdr")
+    el = OxmlElement(f"w:{side}")
+    for k, v in (("w:val", "single"), ("w:sz", str(size)), ("w:space", "4"), ("w:color", _hex(color))):
+        el.set(qn(k), v)
+    bdr.append(el)
+    ppr.append(bdr)
+
+
+def _fld_char(p, kind: str) -> None:
+    r = OxmlElement("w:r")
+    fc = OxmlElement("w:fldChar")
+    fc.set(qn("w:fldCharType"), kind)
+    r.append(fc)
+    p._p.append(r)
+
+
+def _instr(p, text: str) -> None:
+    r = OxmlElement("w:r")
+    it = OxmlElement("w:instrText")
+    it.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+    it.text = f" {text} "
+    r.append(it)
+    p._p.append(r)
+
+
+def _field_run(para, run, instr: str) -> None:
+    """서식이 지정된 run 자리에 필드(PAGE 등)를 넣는다. run 의 서식을 필드 결과에도 쓴다."""
+    rpr = run._r.find(qn("w:rPr"))
+    seq = []
+    for kind, payload in (
+        ("begin", None),
+        ("instr", instr),
+        ("separate", None),
+        ("text", "1"),
+        ("end", None),
+    ):
+        r = OxmlElement("w:r")
+        if rpr is not None:
+            r.append(copy.deepcopy(rpr))
+        if kind == "instr":
+            el = OxmlElement("w:instrText")
+            el.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+            el.text = f" {payload} "
+        elif kind == "text":
+            el = OxmlElement("w:t")
+            el.text = payload
+        else:
+            el = OxmlElement("w:fldChar")
+            el.set(qn("w:fldCharType"), kind)
+        r.append(el)
+        seq.append(r)
+    anchor = run._r
+    for r in seq:
+        anchor.addnext(r)
+        anchor = r
+    run._r.getparent().remove(run._r)
+
+
+def _baseline_center(run, band) -> None:
+    """로고를 글자 줄 가운데쯤으로 내린다."""
+    rpr = run._r.get_or_add_rPr()
+    pos = OxmlElement("w:position")
+    shift_pt = -(band.logo_height_mm * 72 / 25.4 - band.font_size) / 2
+    pos.set(qn("w:val"), str(int(shift_pt * 2)))  # half-points
+    rpr.append(pos)
+
+
+def _picture_border(run, color: str) -> None:
+    pic = run._r.find(".//" + qn("pic:spPr"))
+    if pic is None:
+        return
+    ln = OxmlElement("a:ln")
+    ln.set("w", "6350")
+    fill = OxmlElement("a:solidFill")
+    clr = OxmlElement("a:srgbClr")
+    clr.set("val", _hex(color))
+    fill.append(clr)
+    ln.append(fill)
+    pic.append(ln)
+
+
+_WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+
+
+def _anchor_picture(
+    run, image: ImageData, x_in: float, y_in: float, w_in: float, h_in: float, z: int = 3
+) -> None:
+    """페이지 기준 절대 위치, '텍스트 뒤' 이미지. 머리글 안에 넣으면 모든 쪽에 반복된다."""
+    run.add_picture(image.stream(), width=Inches(w_in), height=Inches(h_in))
+    inline = run._r.find(".//" + qn("wp:inline"))
+    anchor = OxmlElement("wp:anchor")
+    for k, v in (
+        ("distT", "0"),
+        ("distB", "0"),
+        ("distL", "0"),
+        ("distR", "0"),
+        ("simplePos", "0"),
+        ("relativeHeight", str(z)),
+        ("behindDoc", "1"),
+        ("locked", "1"),
+        ("layoutInCell", "1"),
+        ("allowOverlap", "1"),
+    ):
+        anchor.set(k, v)
+    sp = OxmlElement("wp:simplePos")
+    sp.set("x", "0")
+    sp.set("y", "0")
+    anchor.append(sp)
+    for axis, val in (("H", x_in), ("V", y_in)):
+        pos = OxmlElement(f"wp:position{axis}")
+        pos.set("relativeFrom", "page")
+        off = OxmlElement("wp:posOffset")
+        off.text = str(int(Inches(val)))
+        pos.append(off)
+        anchor.append(pos)
+    anchor.append(copy.deepcopy(inline.find(qn("wp:extent"))))
+    eff = OxmlElement("wp:effectExtent")
+    for k in ("l", "t", "r", "b"):
+        eff.set(k, "0")
+    anchor.append(eff)
+    anchor.append(OxmlElement("wp:wrapNone"))
+    for tag in ("wp:docPr", "wp:cNvGraphicFramePr", "a:graphic"):
+        el = inline.find(qn(tag))
+        if el is not None:
+            anchor.append(el)
+    inline.getparent().replace(inline, anchor)
+
+
+def _renumber_drawings(d) -> None:
+    """본문/머리글/바닥글 전체에서 그림 id 가 겹치지 않게 다시 매긴다 (Word 경고 방지)."""
+    parts = [d.part] + [
+        rel.target_part for rel in d.part.rels.values() if rel.reltype.endswith(("/header", "/footer"))
+    ]
+    n = 1
+    for part in parts:
+        for el in part.element.iter(qn("wp:docPr")):
+            el.set("id", str(n))
+            n += 1
+
+
+# ------------------------------------------------------------------ 렌더러
+class DocxRenderer(Renderer):
+    extension = "docx"
+
+    def render(self, doc: Document, out: Path) -> Path:
+        self.doc = doc
+        self.theme: Theme = doc.theme
+        self.d = new_docx()
+        self._setup_page()
+        self._setup_styles()
+        self._prev_sig: tuple | None = None
+
+        for i, page in enumerate(doc.pages):
+            # 리포트 페이지마다 Word 구역(section) 하나 → 페이지별 머리글/바닥글/배경을 다르게 할 수 있다
+            section = self.d.sections[0] if i == 0 else self.d.add_section(WD_SECTION.NEW_PAGE)
+            self._section_chrome(section, page, first=i == 0)
+            if page.layout == "cover":
+                self._cover(page)
+                continue
+            if page.title:
+                if page.layout == "toc":  # 목차 제목은 목차에 다시 잡히지 않게 일반 문단으로
+                    p = self.d.add_paragraph(style="TOC Title")
+                    p.add_run(page.title)
+                else:
+                    self.d.add_paragraph(page.title, style="Heading 1")
+                if page.subtitle:
+                    p = self.d.add_paragraph()
+                    self._run(p, page.subtitle, color=self.theme.colors.muted)
+            if page.layout == "toc":
+                self._toc(page)
+            for row in group_rows(page.blocks):
+                self._row(row)
+
+        if any(p.layout == "toc" for p in doc.pages):
+            self._update_fields_on_open()
+        _renumber_drawings(self.d)
+        self.d.core_properties.title = doc.title
+        if doc.author:
+            self.d.core_properties.author = doc.author
+        self.d.save(str(out))
+        return out
+
+    # ---- 설정
+    def _setup_page(self) -> None:
+        s = self.d.sections[0]
+        w, h = self.doc.paper_mm
+        s.orientation = (
+            WD_ORIENT.LANDSCAPE if self.doc.setup.orientation == "landscape" else WD_ORIENT.PORTRAIT
+        )
+        s.page_width, s.page_height = Mm(w), Mm(h)
+        m = Mm(self.doc.setup.margin_mm)
+        s.left_margin = s.right_margin = m
+        s.top_margin = Mm(self.doc.margin_top_mm)
+        s.bottom_margin = Mm(self.doc.margin_bottom_mm)
+        s.header_distance = s.footer_distance = Mm(self.doc.setup.margin_mm / 2)
+        self.content_w = self.doc.content_width_in
+
+    def _setup_styles(self) -> None:
+        t, font = self.theme, self.theme.fonts.office
+        styles = self.d.styles
+
+        normal = styles["Normal"]
+        normal.font.name = font
+        normal.font.size = Pt(t.sizes.body)
+        normal.font.color.rgb = _rgb(t.colors.text)
+        _set_east_asian(normal.element, font)
+        normal.paragraph_format.space_after = Pt(4)
+        normal.paragraph_format.line_spacing = 1.2
+
+        heading_spec = {
+            1: (t.sizes.h1, t.colors.primary, 0, 8),
+            2: (t.sizes.h2, t.colors.text, 8, 4),
+            3: (t.sizes.h3, t.colors.text, 6, 3),
+            4: (t.sizes.h3, t.colors.muted, 4, 2),
+        }
+        for lvl, (size, color, before, after) in heading_spec.items():
+            st = styles[f"Heading {lvl}"]
+            st.font.name = font
+            st.font.size = Pt(size)
+            st.font.bold = True
+            st.font.italic = False
+            st.font.color.rgb = _rgb(color)
+            _set_east_asian(st.element, font)
+            st.paragraph_format.space_before = Pt(before)
+            st.paragraph_format.space_after = Pt(after)
+            st.paragraph_format.keep_with_next = True
+
+        _style_border(styles["Heading 1"], t.colors.primary)  # 페이지 제목 아래 선
+
+        for name in ("List Bullet",):
+            st = styles[name]
+            st.font.name = font
+            _set_east_asian(st.element, font)
+
+        # 목차 스타일 (Word 가 목차를 갱신할 때 이 스타일을 쓴다)
+        content_w = Inches(self.content_w)
+        for lvl, (size, bold, indent) in {
+            1: (t.sizes.large, True, 0),
+            2: (t.sizes.body, False, 0.25),
+            3: (t.sizes.body, False, 0.5),
+        }.items():
+            name = f"TOC {lvl}"
+            st = (
+                styles[name]
+                if name in [x.name for x in styles]
+                else styles.add_style(name, WD_STYLE_TYPE.PARAGRAPH)
+            )
+            st.base_style = styles["Normal"]
+            st.font.size = Pt(size)
+            st.font.bold = bold
+            pf = st.paragraph_format
+            pf.left_indent = Inches(indent)
+            pf.space_before = Pt(6 if lvl == 1 else 1)
+            pf.space_after = Pt(2)
+            pf.tab_stops.add_tab_stop(content_w, WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
+        st = styles.add_style("TOC Title", WD_STYLE_TYPE.PARAGRAPH)
+        st.base_style = styles["Normal"]
+        st.font.size = Pt(t.sizes.h1)
+        st.font.bold = True
+        st.font.color.rgb = _rgb(t.colors.primary)
+        st.paragraph_format.space_after = Pt(12)
+        _style_border(st, t.colors.primary)
+
+    # ---- 머리글/바닥글/배경
+    def _section_chrome(self, section, page, first: bool) -> None:
+        """구역의 머리글/바닥글을 채운다. 앞 구역과 같으면 '이전과 연결'로 두어 파일을 작게 유지."""
+        d = self.doc
+        sig = (d.page_has_header(page), d.page_has_footer(page), id(page.background))
+        if not first and sig == self._prev_sig:
+            return
+        self._prev_sig = sig
+        has_h, has_f, _ = sig
+        for part, band, has, where in (
+            (section.header, d.header, has_h, "head"),
+            (section.footer, d.footer, has_f, "foot"),
+        ):
+            part.is_linked_to_previous = False
+            for p in list(part.paragraphs)[1:]:
+                p._p.getparent().remove(p._p)
+            para = part.paragraphs[0]
+            if has and band:
+                self._band(para, band, where)
+            # 페이지 배경은 머리글에 '텍스트 뒤' 이미지로 넣는다 (Word 에서 페이지 배경 이미지를 넣는 표준 방법)
+            if where == "head" and page.background:
+                self._page_background(para, page.background)
+
+    def _band(self, para, band, where: str) -> None:
+        t = self.theme
+        w_mm, h_mm = self.doc.paper_mm
+        content_w = Inches(self.content_w)
+        pf = para.paragraph_format
+        pf.space_after = Pt(0)
+        pf.space_before = Pt(0)
+        tabs = pf.tab_stops
+        for pos in (Inches(3.25), Inches(6.5), Inches(3), Inches(6)):  # Header/Footer 스타일 기본 탭 제거
+            tabs.add_tab_stop(pos, WD_TAB_ALIGNMENT.CLEAR)
+        tabs.add_tab_stop(int(content_w / 2), WD_TAB_ALIGNMENT.CENTER)
+        tabs.add_tab_stop(content_w, WD_TAB_ALIGNMENT.RIGHT)
+
+        # 띠 안에서 글자가 세로 가운데 오도록 머리글/바닥글 거리 계산
+        line_mm = max(band.font_size * 1.25 * 25.4 / 72, band.logo_height_mm if band.logo else 0)
+        dist = Mm(max(1.5, (band.height_mm - line_mm) / 2))
+        sec = self.d.sections[-1]
+        if where == "head":
+            sec.header_distance = dist
+        else:
+            sec.footer_distance = dist
+
+        if band.filled:
+            bg = band.image or solid(band.background or t.colors.primary)
+            box_w, box_h = w_mm / 25.4, band.height_mm / 25.4
+            placed = fit_image(bg, box_w, box_h, band.image_fit if band.image else "stretch")
+            y = 0 if where == "head" else h_mm / 25.4 - box_h
+            _anchor_picture(para.add_run(), placed.image, placed.x, y + placed.y, placed.w, placed.h)
+        elif band.border:
+            _para_border(para, "bottom" if where == "head" else "top", t.colors.border)
+
+        left, center, right = band.left or "", band.center or "", band.right or ""
+        if band.logo and band.logo_position == "left":
+            self._logo(para, band)
+            left = ("  " + left) if left else ""
+        self._tokens(para, left, band)
+        self._tokens(para, "\t" + center, band)
+        self._tokens(para, "\t" + right, band)
+        if band.logo and band.logo_position == "right":
+            if right:
+                self._tokens(para, "  ", band)
+            self._logo(para, band)
+
+    def _logo(self, para, band) -> None:
+        h = band.logo_height_mm / 25.4
+        run = para.add_run()
+        run.add_picture(band.logo.stream(), width=Inches(h * band.logo.aspect), height=Inches(h))
+        _baseline_center(run, band)
+
+    def _tokens(self, para, text: str, band) -> None:
+        """{page}, {pages} 를 Word 필드(PAGE, NUMPAGES)로 바꿔 넣는다."""
+        for part in re.split(r"(\{page\}|\{pages\})", text):
+            if not part:
+                continue
+            if part in ("{page}", "{pages}"):
+                run = self._run(para, "", size=band.font_size, color=band.color)
+                _field_run(para, run, "PAGE" if part == "{page}" else "NUMPAGES")
+            else:
+                self._run(para, part, size=band.font_size, color=band.color)
+
+    def _page_background(self, para, bg) -> None:
+        w_in, h_in = (x / 25.4 for x in self.doc.paper_mm)
+        if bg.color:
+            _anchor_picture(para.add_run(), solid(bg.color), 0, 0, w_in, h_in, z=1)
+        if bg.image:
+            placed = fit_image(bg.image, w_in, h_in, bg.fit)
+            _anchor_picture(para.add_run(), placed.image, placed.x, placed.y, placed.w, placed.h, z=2)
+
+    # ---- 목차
+    def _toc(self, page) -> None:
+        depth = max((e.level for e in page.toc), default=1)
+        # Word 의 TOC 필드. 결과 영역에는 미리 항목을 채워 두고(번호 없음),
+        # 파일을 열 때 Word 가 필드를 갱신해 쪽 번호를 넣는다.
+        instr = f'TOC \\o "1-{depth + 1}" \\h \\z \\u'
+        entries = page.toc or []
+        first = self.d.add_paragraph(style="TOC 1")
+        _fld_char(first, "begin")
+        _instr(first, instr)
+        _fld_char(first, "separate")
+        paras = [first]
+        for i, e in enumerate(entries):
+            p = first if i == 0 else self.d.add_paragraph()
+            p.style = self.d.styles[f"TOC {e.level}"]
+            p.add_run(e.title + "\t")
+            if p is not first:
+                paras.append(p)
+        if not entries:
+            first.add_run("목차 항목 없음")
+        _fld_char(paras[-1], "end")
+        note = self.d.add_paragraph()
+        self._run(
+            note,
+            "쪽 번호가 비어 있으면 목차를 마우스 오른쪽 버튼으로 눌러 '필드 업데이트'를 선택하세요.",
+            size=self.theme.sizes.small - 1,
+            color=self.theme.colors.muted,
+        )
+
+    def _update_fields_on_open(self) -> None:
+        settings = self.d.settings.element
+        el = settings.find(qn("w:updateFields"))
+        if el is None:
+            el = OxmlElement("w:updateFields")
+            settings.append(el)
+        el.set(qn("w:val"), "true")
+
+    # ---- 공통 도우미
+    def _run(self, p, text: str, *, size: float | None = None, bold: bool = False, color: str | None = None):
+        r = p.add_run(text)
+        r.font.name = self.theme.fonts.office
+        _set_east_asian(r._element, self.theme.fonts.office)
+        if size:
+            r.font.size = Pt(size)
+        r.font.bold = bold or None
+        if color:
+            r.font.color.rgb = _rgb(color)
+        return r
+
+    def _row(self, row: list, container=None) -> None:
+        container = container or self.d
+        if len(row) == 1:
+            self.dispatch(row[0], container, self.content_w * row[0].width)
+        else:
+            total = sum(b.width for b in row)
+            table = container.add_table(rows=1, cols=len(row))
+            _table_no_borders(table)
+            _table_cell_margins(table, 0, 0, 60, 60)
+            widths = [self.content_w * b.width / max(total, 1) for b in row]
+            _fixed_widths(table, widths)
+            for cell, block, w in zip(table.rows[0].cells, row, widths):
+                cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
+                self.dispatch(block, cell, w - 0.12)
+                self._tidy_cell(cell)
+        gap = container.add_paragraph()
+        gap.paragraph_format.space_after = Pt(4)
+        gap.paragraph_format.line_spacing = Pt(6)
+
+    @staticmethod
+    def _tidy_cell(cell) -> None:
+        """셀 기본 빈 문단 제거. Word 규칙상 셀의 마지막 요소는 문단이어야 하므로 표로 끝나면 빈 문단 추가."""
+
+        def body():
+            return [e for e in cell._tc.iterchildren() if e.tag in (qn("w:p"), qn("w:tbl"))]
+
+        items = body()
+        if len(items) > 1 and items[0].tag == qn("w:p") and not items[0].xpath(".//w:t | .//w:drawing"):
+            cell._tc.remove(items[0])
+        items = body()
+        if items and items[-1].tag == qn("w:tbl"):
+            cell._tc.append(OxmlElement("w:p"))
+
+    # ---- 표지
+    def _cover(self, page) -> None:
+        t = self.theme
+        logo = self.doc.logo
+        if logo:
+            lp = self.d.add_paragraph()
+            lp.add_run().add_picture(logo.stream(), height=Mm(14))
+        else:
+            bar = self.d.add_table(rows=1, cols=1)
+            _table_no_borders(bar)
+            _fixed_widths(bar, [1.6])
+            _shade(bar.cell(0, 0), t.colors.primary)
+            bar.rows[0].height = Mm(8)
+        p = self.d.add_paragraph()
+        p.paragraph_format.space_before = Pt(130 if logo else 150)
+        if page.subtitle:
+            self._run(p, page.subtitle, size=t.sizes.body, bold=True, color=t.colors.accent)
+            p = self.d.add_paragraph()
+        p.paragraph_format.space_after = Pt(10)
+        self._run(p, page.title or self.doc.title, size=t.sizes.title, bold=True, color=t.colors.primary)
+        if self.doc.subtitle:
+            sp = self.d.add_paragraph()
+            sp.paragraph_format.space_after = Pt(24)
+            self._run(sp, self.doc.subtitle, size=t.sizes.large, color=t.colors.muted)
+        for b in page.blocks:
+            self.dispatch(b, self.d, min(self.content_w, 5.5))
+        meta = " · ".join(x for x in (self.doc.author, self.doc.date) if x)
+        if meta:
+            mp = self.d.add_paragraph()
+            mp.paragraph_format.space_before = Pt(120)
+            self._run(mp, meta, color=t.colors.muted)
+
+    # ---- 블록
+    def _block_heading(self, b: RHeading, c, width: float) -> None:
+        c.add_paragraph(b.text, style=f"Heading {b.level + 1}")
+
+    def _block_text(self, b: RText, c, width: float) -> None:
+        t = self.theme
+        size = {"small": t.sizes.small, "normal": None, "large": t.sizes.large}[b.size]
+        color = t.colors.muted if b.tone == "muted" else None
+        target = c
+        if b.tone == "callout":
+            tbl = c.add_table(rows=1, cols=1)
+            _fixed_widths(tbl, [width])
+            _table_cell_margins(tbl, 100, 100, 160, 160)
+            cell = tbl.cell(0, 0)
+            _shade(cell, t.colors.surface)
+            _cell_borders(cell, left=(t.colors.accent, 18), top=None, bottom=None, right=None)
+            target = cell
+        for para in b.paragraphs:
+            p = target.add_paragraph(style="List Bullet" if para.bullet else None)
+            p.alignment = ALIGN[b.align]
+            for run in para.runs:
+                self._run(p, run.text, size=size, bold=run.bold, color=color)
+        if target is not c:
+            self._tidy_cell(target)
+
+    def _block_metrics(self, b: RMetrics, c, width: float) -> None:
+        t = self.theme
+        cols = b.columns
+        nrows = math.ceil(len(b.items) / cols) or 1
+        tbl = c.add_table(rows=nrows, cols=cols)
+        _fixed_widths(tbl, [width / cols] * cols)
+        _table_cell_margins(tbl, 90, 90, 120, 120)
+        white = (t.colors.background, 24)
+        for i in range(nrows * cols):
+            cell = tbl.cell(i // cols, i % cols)
+            if i >= len(b.items):
+                _cell_borders(cell, top=None, left=None, bottom=None, right=None)
+                continue
+            m = b.items[i]
+            _shade(cell, t.colors.surface)
+            _cell_borders(cell, top=(t.colors.primary, 18), left=white, right=white, bottom=white)
+            p = cell.paragraphs[0]
+            p.paragraph_format.space_after = Pt(1)
+            self._run(p, m.label, size=t.sizes.small, color=t.colors.muted)
+            p = cell.add_paragraph()
+            p.paragraph_format.space_after = Pt(1)
+            self._run(p, m.value, size=t.sizes.metric, bold=True)
+            if m.delta:
+                color = (
+                    t.colors.positive
+                    if m.sentiment > 0
+                    else t.colors.negative
+                    if m.sentiment < 0
+                    else t.colors.muted
+                )
+                p = cell.add_paragraph()
+                p.paragraph_format.space_after = Pt(0)
+                self._run(p, m.delta, size=t.sizes.small, bold=True, color=color)
+                if m.delta_label:
+                    self._run(p, " " + m.delta_label, size=t.sizes.small, color=t.colors.muted)
+            if m.note:
+                p = cell.add_paragraph()
+                self._run(p, m.note, size=t.sizes.small, color=t.colors.muted)
+
+    def _block_table(self, b: RTable, c, width: float) -> None:
+        t = self.theme
+        if b.title:
+            p = c.add_paragraph()
+            p.paragraph_format.keep_with_next = True
+            self._run(p, b.title, bold=True)
+        ncols = max(len(b.header), 1)
+        nrows = 1 + max(len(b.rows), 1) + (1 if b.total else 0)
+        tbl = c.add_table(rows=nrows, cols=ncols)
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        rel = b.col_widths or [1] * ncols
+        _fixed_widths(tbl, [width * w / sum(rel) for w in rel])
+        _table_cell_margins(tbl, 50, 50, 90, 90)
+        size = t.sizes.small
+        line = (t.colors.border, 4)
+
+        def fill(row_idx: int, values: list[str], *, bold=False, color=None, bg=None, top=None):
+            row = tbl.rows[row_idx]
+            _cant_split(row)
+            for j, cell in enumerate(row.cells):
+                v = values[j] if j < len(values) else ""
+                p = cell.paragraphs[0]
+                p.paragraph_format.space_after = Pt(0)
+                p.alignment = ALIGN.get(b.aligns[j] if j < len(b.aligns) else "left")
+                self._run(p, v, size=size, bold=bold, color=color)
+                cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                if bg:
+                    _shade(cell, bg)
+                _cell_borders(cell, left=None, right=None, top=top, bottom=line)
+
+        fill(0, b.header, bold=True, color=t.table.header_text, bg=t.header_bg)
+        _repeat_header(tbl.rows[0])
+        if b.rows:
+            for i, r in enumerate(b.rows, start=1):
+                bg = t.stripe if b.striped and i % 2 == 0 else None
+                fill(i, r, bg=bg)
+        else:
+            merged = tbl.rows[1].cells[0].merge(tbl.rows[1].cells[-1])
+            p = merged.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            self._run(p, "데이터 없음", size=size, color=t.colors.muted)
+        if b.total:
+            fill(nrows - 1, b.total, bold=True, top=(t.colors.text, 10))
+
+    def _block_chart(self, b: RChart, c, width: float) -> None:
+        png = render_chart(b, self.theme, width_in=width, fmt="png", dpi=200)
+        p = c.add_paragraph()
+        p.paragraph_format.space_after = Pt(0)
+        p.add_run().add_picture(io.BytesIO(png), width=Inches(width))
+
+    def _block_image(self, b: RImage, c, width: float) -> None:
+        w, h = b.size_in(width)
+        img = fit_image(b.image, w, h, "cover").image if b.fit == "cover" else b.image
+        p = c.add_paragraph()
+        p.alignment = ALIGN[b.align]
+        p.paragraph_format.space_after = Pt(2)
+        run = p.add_run()
+        run.add_picture(img.stream(), width=Inches(w), height=Inches(h))
+        if b.border:
+            _picture_border(run, self.theme.colors.border)
+        if b.caption:
+            cp = c.add_paragraph()
+            cp.alignment = ALIGN[b.align]
+            self._run(cp, b.caption, size=self.theme.sizes.small, color=self.theme.colors.muted)
+
+    def _block_kv(self, b: RKV, c, width: float) -> None:
+        t = self.theme
+        cols = b.columns
+        nrows = math.ceil(len(b.items) / cols) or 1
+        tbl = c.add_table(rows=nrows, cols=cols * 2)
+        unit = width / (cols * 3)
+        _fixed_widths(tbl, [unit, unit * 2] * cols)
+        _table_cell_margins(tbl, 60, 60, 90, 90)
+        line = (t.colors.border, 4)
+        for i in range(nrows * cols):
+            r, k = divmod(i, cols)
+            lc, vc = tbl.cell(r, k * 2), tbl.cell(r, k * 2 + 1)
+            for cell in (lc, vc):
+                _cell_borders(cell, top=line, bottom=line, left=None, right=None)
+                cell.paragraphs[0].paragraph_format.space_after = Pt(0)
+            _shade(lc, t.colors.surface)
+            if i < len(b.items):
+                label, value = b.items[i]
+                self._run(lc.paragraphs[0], label, size=t.sizes.small, bold=True, color=t.colors.muted)
+                self._run(vc.paragraphs[0], value, size=t.sizes.small)
+
+    def _block_spacer(self, b: RSpacer, c, width: float) -> None:
+        p = c.add_paragraph()
+        p.paragraph_format.space_after = Pt(b.size * 72)
+        p.paragraph_format.line_spacing = Pt(1)
+
+    def _block_divider(self, b: RDivider, c, width: float) -> None:
+        p = c.add_paragraph()
+        p.paragraph_format.line_spacing = Pt(2)
+        _para_bottom_border(p, self.theme.colors.border)

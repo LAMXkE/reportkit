@@ -1,0 +1,382 @@
+{
+  "company": {
+    "name": "한빛상사",
+    "division": "리빙가전사업부"
+  },
+  "period": {
+    "label": "2026년 11월 결산",
+    "year": 2026,
+    "month": 11,
+    "generated": "2026-12-09"
+  },
+  "kpis": [
+    {
+      "label": "누적 매출",
+      "value": 9160000000,
+      "format": "compact_ko",
+      "delta": 0.081,
+      "delta_label": "전년 대비"
+    },
+    {
+      "label": "영업이익",
+      "value": 2890000000,
+      "format": "compact_ko",
+      "delta": 0.124,
+      "delta_label": "전년 대비"
+    },
+    {
+      "label": "영업이익률",
+      "value": 0.3155,
+      "format": "percent:1",
+      "delta": 0.012,
+      "delta_format": "+percent:1",
+      "delta_label": "p.p."
+    },
+    {
+      "label": "판관비",
+      "value": 1020000000,
+      "format": "compact_ko",
+      "delta": 0.035,
+      "good": "down",
+      "delta_label": "전년 대비"
+    }
+  ],
+  "highlights": [
+    "**필터 정기구독** 매출이 전년 대비 35.6% 늘어 서비스 매출 비중이 21%까지 올라왔습니다.",
+    "수도권은 목표 대비 104%를 달성했고, 충청권은 신규 매장 오픈 지연으로 95%에 그쳤습니다.",
+    "가습기 H1은 재고 소진 후 단종을 검토 중입니다."
+  ],
+  "monthly": [
+    {
+      "month": "1월",
+      "revenue": 807000000.0,
+      "cost": 477000000.0,
+      "profit": 330000000.0
+    },
+    {
+      "month": "2월",
+      "revenue": 866000000.0,
+      "cost": 507000000.0,
+      "profit": 359000000.0
+    },
+    {
+      "month": "3월",
+      "revenue": 873000000.0,
+      "cost": 531000000.0,
+      "profit": 342000000.0
+    },
+    {
+      "month": "4월",
+      "revenue": 835000000.0,
+      "cost": 518000000.0,
+      "profit": 317000000.0
+    },
+    {
+      "month": "5월",
+      "revenue": 852000000.0,
+      "cost": 523000000.0,
+      "profit": 329000000.0
+    },
+    {
+      "month": "6월",
+      "revenue": 876000000.0,
+      "cost": 514000000.0,
+      "profit": 362000000.0
+    },
+    {
+      "month": "7월",
+      "revenue": 942000000.0,
+      "cost": 608000000.0,
+      "profit": 334000000.0
+    },
+    {
+      "month": "8월",
+      "revenue": 922000000.0,
+      "cost": 551000000.0,
+      "profit": 371000000.0
+    },
+    {
+      "month": "9월",
+      "revenue": 1011000000.0,
+      "cost": 663000000.0,
+      "profit": 348000000.0
+    },
+    {
+      "month": "10월",
+      "revenue": 1025000000.0,
+      "cost": 627000000.0,
+      "profit": 398000000.0
+    },
+    {
+      "month": "11월",
+      "revenue": 1103000000.0,
+      "cost": 643000000.0,
+      "profit": 460000000.0
+    }
+  ],
+  "channels": [
+    {
+      "channel": "온라인몰",
+      "share": 0.38
+    },
+    {
+      "channel": "직영점",
+      "share": 0.27
+    },
+    {
+      "channel": "대형마트",
+      "share": 0.19
+    },
+    {
+      "channel": "B2B",
+      "share": 0.11
+    },
+    {
+      "channel": "기타",
+      "share": 0.05
+    }
+  ],
+  "products": [
+    {
+      "name": "스마트 정수기 S2",
+      "category": "가전",
+      "revenue": 2140000000,
+      "units": 3120,
+      "growth": 0.184,
+      "margin": 0.31
+    },
+    {
+      "name": "공기청정기 A9",
+      "category": "가전",
+      "revenue": 1870000000,
+      "units": 4210,
+      "growth": 0.092,
+      "margin": 0.27
+    },
+    {
+      "name": "무선 청소기 V7",
+      "category": "가전",
+      "revenue": 1520000000,
+      "units": 5030,
+      "growth": -0.041,
+      "margin": 0.22
+    },
+    {
+      "name": "필터 정기구독",
+      "category": "서비스",
+      "revenue": 1310000000,
+      "units": 18400,
+      "growth": 0.356,
+      "margin": 0.48
+    },
+    {
+      "name": "식기세척기 D3",
+      "category": "가전",
+      "revenue": 980000000,
+      "units": 1450,
+      "growth": 0.051,
+      "margin": 0.24
+    },
+    {
+      "name": "설치·이전 서비스",
+      "category": "서비스",
+      "revenue": 640000000,
+      "units": 7900,
+      "growth": 0.118,
+      "margin": 0.41
+    },
+    {
+      "name": "가습기 H1",
+      "category": "가전",
+      "revenue": 410000000,
+      "units": 2210,
+      "growth": -0.127,
+      "margin": 0.19
+    },
+    {
+      "name": "액세서리",
+      "category": "기타",
+      "revenue": 290000000,
+      "units": 12600,
+      "growth": 0.023,
+      "margin": 0.35
+    }
+  ],
+  "regions": [
+    {
+      "id": "capital",
+      "name": "수도권",
+      "manager": "김서연",
+      "stores": 42,
+      "revenue": 5120000000,
+      "target": 4900000000,
+      "growth": 0.112,
+      "customers": 38200,
+      "monthly": [
+        {
+          "month": "Q1",
+          "actual": 1188000000.0,
+          "target": 1225000000.0
+        },
+        {
+          "month": "Q2",
+          "actual": 1182000000.0,
+          "target": 1225000000.0
+        },
+        {
+          "month": "Q3",
+          "actual": 1230000000.0,
+          "target": 1225000000.0
+        },
+        {
+          "month": "Q4",
+          "actual": 1360000000.0,
+          "target": 1225000000.0
+        }
+      ],
+      "top_products": [
+        {
+          "name": "스마트 정수기 S2",
+          "revenue": 1043000000.0
+        },
+        {
+          "name": "공기청정기 A9",
+          "revenue": 1079000000.0
+        },
+        {
+          "name": "무선 청소기 V7",
+          "revenue": 896000000.0
+        },
+        {
+          "name": "필터 정기구독",
+          "revenue": 694000000.0
+        }
+      ]
+    },
+    {
+      "id": "chungcheong",
+      "name": "충청권",
+      "manager": "박지훈",
+      "stores": 15,
+      "revenue": 1480000000,
+      "target": 1550000000,
+      "growth": -0.018,
+      "customers": 11800,
+      "monthly": [
+        {
+          "month": "Q1",
+          "actual": 373000000.0,
+          "target": 387000000.0
+        },
+        {
+          "month": "Q2",
+          "actual": 337000000.0,
+          "target": 387000000.0
+        },
+        {
+          "month": "Q3",
+          "actual": 337000000.0,
+          "target": 387000000.0
+        },
+        {
+          "month": "Q4",
+          "actual": 348000000.0,
+          "target": 387000000.0
+        }
+      ],
+      "top_products": [
+        {
+          "name": "스마트 정수기 S2",
+          "revenue": 370000000.0
+        },
+        {
+          "name": "공기청정기 A9",
+          "revenue": 293000000.0
+        },
+        {
+          "name": "무선 청소기 V7",
+          "revenue": 227000000.0
+        },
+        {
+          "name": "필터 정기구독",
+          "revenue": 218000000.0
+        }
+      ]
+    },
+    {
+      "id": "yeongnam",
+      "name": "영남권",
+      "manager": "이하은",
+      "stores": 23,
+      "revenue": 2560000000,
+      "target": 2400000000,
+      "growth": 0.067,
+      "customers": 19700,
+      "monthly": [
+        {
+          "month": "Q1",
+          "actual": 634000000.0,
+          "target": 600000000.0
+        },
+        {
+          "month": "Q2",
+          "actual": 614000000.0,
+          "target": 600000000.0
+        },
+        {
+          "month": "Q3",
+          "actual": 677000000.0,
+          "target": 600000000.0
+        },
+        {
+          "month": "Q4",
+          "actual": 665000000.0,
+          "target": 600000000.0
+        }
+      ],
+      "top_products": [
+        {
+          "name": "스마트 정수기 S2",
+          "revenue": 536000000.0
+        },
+        {
+          "name": "공기청정기 A9",
+          "revenue": 538000000.0
+        },
+        {
+          "name": "무선 청소기 V7",
+          "revenue": 429000000.0
+        },
+        {
+          "name": "필터 정기구독",
+          "revenue": 421000000.0
+        }
+      ]
+    }
+  ],
+  "notes": {
+    "source": "ERP 매출 마감 데이터 (2026-12-05 기준)",
+    "fx": "원화 기준, 부가세 제외",
+    "contact": "경영기획팀 reporting@hanbit.example"
+  },
+  "featured": [
+    {
+      "name": "스마트 정수기 S2",
+      "tag": "매출 1위",
+      "desc": "직수형 정수기. 렌탈 전환율 62%.",
+      "image": "data:image/png;base64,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"
+    },
+    {
+      "name": "공기청정기 A9",
+      "tag": "판매량 2위",
+      "desc": "겨울철 수요로 4분기 판매 집중.",
+      "image": "data:image/png;base64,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"
+    },
+    {
+      "name": "무선 청소기 V7",
+      "tag": "리뉴얼 예정",
+      "desc": "2027년 1분기 후속 모델 출시.",
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoAAAAG4CAIAAABabsEpAAAIPUlEQVR42u3dMWoUURzH8d8si52FCNvkCB7BQwRSSXq3CdjYWW1lZyPYrH1IFcghcoQcIc2CWGQZGCsLO7Pqwpr3duZ9PpWokc17zPsyM+Fvt+2HAABlzSwBAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAIMAAgAADgAADAAIMAAIMAAgwAAgwAAgwACDAACDAAIAAA4AAAwACDAACDAAIMAAIMAAIMAAgwAAgwACAAAOAAAMAAgwAAgwACDAACDAACDAAIMAAMFVzSwC8erOq+wHurlZ2gdZ0236wCqC7R0KJEWBAemUY4h0w0Ep9R/EJQYCBabZNgxFgQH19WhBgoKWeaTACDKivTw4CDLTUMA1GgAH18l2AAAOAAANuHH0vIMAAIMAAgABDPH/2HYEAA4AAAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAOAAAMAAgwAAgwACDAACDAAIMAAIMAAgAADgAADgAADAAIMAAIMAAgwAAgwACDAACDAAIAAA4AAA4AAAwACDABTN7cEwJ5OThePf/P+ZmNlQICBQt19/KdKDAIMlEjvzr8swxDvgIFi9T3wq0CAAQ7tqAaDAAN1CqrBIMBAnXZqMAgwUKeaGgwCDAACDDRw++smGAQYAAQYABBgIE/8rNhTaBBgABBgABBgAECAAUCAAQABBgABBibi/mYzun8ZBBgAEGAAEGAgDT+F9vwZBBgABBho4CbY7S8IMFC6muoLAgyUbqf6ggADpQuqviDAQOkGqy/saW4JgL/X9OR0Ib0gwEC1W+GdJdZdEGBgrPOiId4BAwACDAACDAAIMAAIMAAgwAAgwACAAAOAAAOAAAMAAgwc5O5q5TsCAQYABBgABBiIZ7bx/BkBBgAEGHDj6PYXAQbUy+cHAQb283rxQ31BgAENVl8EGJi65bsPY2yw+iLAgPtg9QUBBqbeYPWlBXNLAM02+HbzTHpBgIFqt8LVS6y7NKjb9oNVgDTwE1j7W3/+aN0g3gEDgAADAAIMAAIMxAtgQIABQIABAAEGAAEGjoQXwCDAQMr/BBYgwAAgwACAAAOAAAMxggMQYAAQYABAgAFAgIEYwQECDMQIDkCAAUCAAQABBgABBmIEByDAACDAAIAAA4AAAzGCAwQYiBEcgAADgAADAAIMAAIMxAgOQIABQIABAAEGAAEGYgQHCDAQIzgAAQYAAQYABBgABBiIERyAAAOAAAMAAgwAAgzECA4QYCBGcAACDAACDAAIMAAIMBAjOAABBgABBgAEGAAEGIgRHCDAQIzgAAQYAAQYABBgABBgIEZwAAIMAAIMAAgwAAgwECM4QICBGMEBCDAACDAAIMAAIMBAjOAABBgABBgAEGAAEGAgRnCAAAMxggMQYAAQYABAgAFAgIEYwQEIMAAIMAAgwAAgwECM4AABBmIEByDAACDAAIAAA4AAAzGCAxBgABBgAECAAUCAgRjBAQIMxAgOQIABQIABAAEGAAEGYgQHIMAAIMAAgAADgAADMYIDBBiIERyAAAOAAAMAAgwAAgzECA5AgAFAgAEAAQYAAQZiBAcIMBAjOAABBgABBgAEGAAEGIgRHIAAA4AAAwACDAACDMQIDhBgIEZwAAIMAAIMAAgwAAgwECM4AAEGAAEGAAQYAAQYiBEcIMBAjOAABBgABBgAEGAAEGAgRnAAAgwAAgwACDAACDAQIzhAgIEYwQEIMAAIMAAgwAAgwECM4AAEGAAEGAAQYAAQYCBGcIAAAzGCAxBgABBgAECAAUCAgRjBAQgwAAgwACDAACDAQLwABgEGYgQHIMAAIMAAgAADgAADMYIDEGAAEGAAQIABQICBeAEMAgzECA5AgAFAgAEAAQYAAQZiBAcgwAAgwADALt22H6wCo3Z2vrQIdV1fri0CCDC6ixKDAIP0yjAgwEgvMgzxQ1igvvYLBBic5tg1EGBwjts7EGBwgmMHQYBxdmMfQYDBqY3dBAEGAAEGN0zYUxBgABBgcKtkZ0GAAQABBgABhnhKif0FAQYAAQYABBgABBgAEGAAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABBgABBgABBgSwAAAgwAAgwACDCNuL5cWwT7CwIMAAgwAAgwxFNK7CwIMAAIMLhVwp7CH80tAVDGt+8Pv37x8sVzqwHdth+sAkfr7HxpEabh65dPh3y5ZiPAoMGUrq9UI8CQMo8of/P24r3FUV+FRoDh/yf2nzRYfeUZAYanqqwGq682I8BQs7UarL6qjABDndbKsPSqMgKM1h4jGZZeVUaAUVwl1l30GAFm0rkFSUaAEV1AjBFgFBf0GAFGdAExRoB1F1BiBBjRBcRYgAVYdwElRoCRXkCGBRjdBZQYAZZeABkWYKQXkGEEWHoBZHhUZpZAfQHnDALsqgBw2ggwrgfAmYMAuxIAnDwCjGsAcP4gwAAgwACAAAOAAAMAAhxTaQDnDwLsGgBw8ggwrgTAmYMAux4AnDYCjKsCcM4Q/x1hjKcBkF4BRoYB6UWAZRiQXgQYJQZ0FwGWYUB6EWCUGNBdAUaMAdFFgFFiQHcFGDEGRBcBRo9BcRFgxBgQXQQYSQa5RYDRY1BcEGBUGbQWAUaVQWsRYFBl0FoEGG0GlUWAQZ6RWBBgFBr0FQEGqUZWQYBBs9UUBBi0XDUBAQaAimaWAAAEGAAEGAAQYAAQYABAgAFAgAEAAQYAAQYABBgABBgABBgAEGAAEGAAQIABQIABAAEGAAEGAAQYAAQYABryExZYdbGGQCEeAAAAAElFTkSuQmCC"
+    }
+  ]
+}

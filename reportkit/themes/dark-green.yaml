@@ -1,0 +1,7 @@
+# 예시: 기본 테마에서 색만 바꾼 테마
+extends: default
+name: dark-green
+colors:
+  primary: "#14532D"
+  accent: "#B45309"
+  palette: ["#14532D", "#B45309", "#0E7490", "#7C3AED", "#A16207", "#4B5563"]

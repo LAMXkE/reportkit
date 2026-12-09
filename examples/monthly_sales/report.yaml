@@ -1,0 +1,54 @@
+# 월간 매출 리포트 템플릿
+# - 페이지 하나 = pages/ 아래 파일 하나. 순서는 여기서만 정한다.
+# - 페이지 끄기: 아래 enabled: false / 실행 시 --off <id> / 데이터 JSON 의 _report.pages
+report:
+  id: monthly-sales
+  title: "{{ company.name }} 월간 매출 리포트"
+  subtitle: "{{ company.division }}"
+  author: "경영기획팀"
+  date: "{{ period.generated }}"
+  logo: assets/logo.png                 # 표지 로고
+
+page_setup:
+  size: A4
+  orientation: portrait
+  margin_mm: 16
+  slide: "16:9"
+
+theme: default          # 또는 themes/brand.yaml, 또는 {extends: default, colors: {...}}
+
+# 머리글: 배경 이미지 띠 + 흰색 로고 + 좌/우 텍스트
+header:
+  height_mm: 13
+  image: assets/header_band.jpg         # 띠 배경 이미지 (용지 폭 전체)
+  logo: assets/logo_white.png
+  logo_height_mm: 6.5
+  right: "{{ period.label }}"
+  color: "#FFFFFF"
+
+# 바닥글: 배경 없이 구분선 + 좌/가운데/우. {page} {pages} 는 쪽 번호
+footer:
+  height_mm: 11
+  left: "대외비 · {{ company.division }}"
+  center: "{{ company.name }}"
+  right: "{page} / {pages}"
+
+# 문서 전체 배경 (워터마크처럼 옅게). 표지는 cover.yaml 에서 따로 지정
+background:
+  image: assets/watermark.png
+  opacity: 0.05
+  fit: cover
+
+profiles:
+  executive: [cover, summary]           # 경영진용 요약본
+  sales: [cover, toc, products, showcase, region]
+
+pages:
+  - include: pages/cover.yaml
+  - include: pages/toc.yaml
+  - include: pages/summary.yaml
+  - include: pages/products.yaml
+  - include: pages/showcase.yaml
+  - include: pages/region.yaml
+  - include: pages/appendix.yaml
+    enabled: false                      # 기본은 끔. --on appendix 로 켤 수 있다

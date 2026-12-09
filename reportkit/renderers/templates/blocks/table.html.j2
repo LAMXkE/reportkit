@@ -1,0 +1,18 @@
+{% if block.title %}<div class="block-title">{{ block.title }}</div>{% endif %}
+<table class="tbl{{ ' tbl--striped' if block.striped }}">
+  {% if block.col_widths %}
+  {% set total_w = block.col_widths | sum %}
+  <colgroup>{% for w in block.col_widths %}<col style="width: {{ (w / total_w * 100) | round(2) }}%">{% endfor %}</colgroup>
+  {% endif %}
+  <thead><tr>{% for h in block.header %}<th style="text-align: {{ block.aligns[loop.index0] }}">{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in block.rows %}
+    <tr>{% for v in row %}<td style="text-align: {{ block.aligns[loop.index0] }}">{{ v }}</td>{% endfor %}</tr>
+  {% else %}
+    <tr><td colspan="{{ block.header | length }}" class="tbl__empty">데이터 없음</td></tr>
+  {% endfor %}
+  </tbody>
+  {% if block.total %}
+  <tfoot><tr>{% for v in block.total %}<td style="text-align: {{ block.aligns[loop.index0] }}">{{ v }}</td>{% endfor %}</tr></tfoot>
+  {% endif %}
+</table>

@@ -1,0 +1,101 @@
+"""템플릿 표현식 평가.
+
+템플릿 문자열 안의 `{{ ... }}` 는 Jinja2 샌드박스로 평가한다.
+
+- 문자열 전체가 `{{ expr }}` 하나뿐이면 *원래 타입*(리스트, 숫자 등)을 그대로 돌려준다.
+  -> `data: "{{ sales.monthly }}"` 가 리스트를 받을 수 있는 이유.
+- 그 외에는 문자열로 렌더링한다. ("{{ company.name }} 월간 리포트")
+- `data:`, `over:`, `when:` 같은 표현식 전용 필드는 중괄호 없이 `sales.monthly` 처럼 써도 된다.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from jinja2 import ChainableUndefined, StrictUndefined
+from jinja2.sandbox import SandboxedEnvironment
+
+from .formatting import format_value, to_number
+
+_SINGLE_EXPR = re.compile(r"^\s*\{\{(?P<code>.*?)\}\}\s*$", re.S)
+
+
+class ExpressionError(ValueError):
+    pass
+
+
+def _sum_by(rows: Any, field: str) -> float:
+    return sum((to_number((r or {}).get(field)) or 0) for r in rows or [])
+
+
+def _pluck(rows: Any, field: str) -> list[Any]:
+    return [(r or {}).get(field) for r in rows or []]
+
+
+class Evaluator:
+    def __init__(self, strict: bool = False):
+        self.strict = strict
+        self.env = SandboxedEnvironment(
+            undefined=StrictUndefined if strict else ChainableUndefined,
+            autoescape=False,
+        )
+        self.env.filters.update(fmt=format_value, sum_by=_sum_by, pluck=_pluck)
+        self.env.globals.update(fmt=format_value)
+        self._expr_cache: dict[str, Any] = {}
+        self._tpl_cache: dict[str, Any] = {}
+
+    # -- 공개 API -------------------------------------------------------
+    def expr(self, source: Any, ctx: dict[str, Any]) -> Any:
+        """표현식 전용 필드 평가. 중괄호는 있어도 없어도 된다."""
+        if not isinstance(source, str):
+            return source
+        m = _SINGLE_EXPR.match(source)
+        code = m.group("code") if m else source
+        return self._eval(code, ctx)
+
+    def value(self, source: Any, ctx: dict[str, Any]) -> Any:
+        """일반 필드 평가. 단일 표현식이면 원 타입, 아니면 문자열."""
+        if not isinstance(source, str) or ("{{" not in source and "{%" not in source):
+            return source
+        m = _SINGLE_EXPR.match(source)
+        if m and "{{" not in m.group("code") and "}}" not in m.group("code"):
+            return self._eval(m.group("code"), ctx)
+        return self._render(source, ctx)
+
+    def text(self, source: Any, ctx: dict[str, Any]) -> str | None:
+        v = self.value(source, ctx)
+        if v is None:
+            return None
+        return v if isinstance(v, str) else format_value(v)
+
+    def truthy(self, source: Any, ctx: dict[str, Any]) -> bool:
+        if source is None:
+            return True
+        if isinstance(source, bool):
+            return source
+        return bool(self.expr(source, ctx))
+
+    # -- 내부 -----------------------------------------------------------
+    def _eval(self, code: str, ctx: dict[str, Any]) -> Any:
+        fn = self._expr_cache.get(code)
+        try:
+            if fn is None:
+                fn = self.env.compile_expression(code.strip(), undefined_to_none=True)
+                self._expr_cache[code] = fn
+            result = fn(**ctx)
+        except Exception as e:  # noqa: BLE001 - 사용자에게 위치와 함께 보여주기 위해 감싼다
+            raise ExpressionError(f"표현식 오류 '{code.strip()}': {e}") from e
+        if isinstance(result, ChainableUndefined):
+            return None
+        return result
+
+    def _render(self, source: str, ctx: dict[str, Any]) -> str:
+        tpl = self._tpl_cache.get(source)
+        try:
+            if tpl is None:
+                tpl = self.env.from_string(source)
+                self._tpl_cache[source] = tpl
+            return tpl.render(**ctx)
+        except Exception as e:  # noqa: BLE001
+            raise ExpressionError(f"템플릿 오류 '{source}': {e}") from e

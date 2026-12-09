@@ -1,0 +1,25 @@
+# 기본 테마. 다른 테마는 `extends: default` 후 바꿀 값만 적으면 된다.
+name: default
+colors:
+  primary: "#1F4E79"
+  accent: "#E07A1F"
+  text: "#1F2933"
+  muted: "#6B7280"
+  border: "#D9DEE5"
+  surface: "#F4F6F9"
+  background: "#FFFFFF"
+  positive: "#1A7F4B"
+  negative: "#C0392B"
+  palette: ["#1F4E79", "#E07A1F", "#3A9D8F", "#8E6BBF", "#D4A72C", "#6B7280"]
+fonts:
+  body: ["Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "sans-serif"]
+  office: "맑은 고딕"
+sizes:
+  small: 8.5
+  body: 10
+  large: 12
+  h1: 18
+  h2: 13.5
+  h3: 11.5
+  title: 32
+  metric: 20

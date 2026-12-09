@@ -1,0 +1,38 @@
+id: summary
+title: 핵심 요약
+subtitle: "{{ period.label }} 기준 누적 실적"
+blocks:
+  # KPI 카드: 데이터의 kpis 리스트를 그대로 사용
+  - type: metrics
+    items: kpis
+
+  - type: text
+    tone: callout
+    text: |
+      {% for h in highlights %}- {{ h }}
+      {% endfor %}
+
+  # 한 줄에 차트 두 개 (3/5 + 2/5)
+  - type: chart
+    width: 3/5
+    chart: line
+    title: 월별 매출·이익 추이
+    data: monthly
+    x: month
+    series:
+      - { field: revenue, label: 매출 }
+      - { field: profit, label: 영업이익 }
+    value_format: compact_ko
+    height: 2.9
+
+  - type: chart
+    width: 2/5
+    chart: donut
+    title: 판매 채널 비중
+    data: channels
+    x: channel
+    series:
+      - { field: share, label: 비중 }
+    value_format: percent
+    legend: true
+    height: 2.9

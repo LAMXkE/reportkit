@@ -1,0 +1,15 @@
+<div class="cover">
+  {% if doc.logo %}<img class="cover__logo" src="{{ doc.logo.data_uri() }}" alt="">{% elif not page.background %}<div class="cover__bar"></div>{% else %}<div style="height: 60mm"></div>{% endif %}
+  <div class="cover__main">
+    {% if page.subtitle %}<p class="cover__eyebrow">{{ page.subtitle }}</p>{% endif %}
+    <h1 class="cover__title">{{ page.title or doc.title }}</h1>
+    {% if doc.subtitle %}<p class="cover__subtitle">{{ doc.subtitle }}</p>{% endif %}
+    {% for block in page.blocks %}
+      <div class="cover__block">{% include "blocks/" ~ block.kind ~ ".html.j2" %}</div>
+    {% endfor %}
+  </div>
+  <div class="cover__meta">
+    {% if doc.author %}<span>{{ doc.author }}</span>{% endif %}
+    {% if doc.date %}<span>{{ doc.date }}</span>{% endif %}
+  </div>
+</div>

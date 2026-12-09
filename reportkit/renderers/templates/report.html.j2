@@ -1,0 +1,65 @@
+{#- 전체 문서 골격. 페이지 하나 = section 하나. -#}
+{%- set c = theme.colors -%}
+{%- set s = theme.sizes -%}
+<!doctype html>
+<html lang="{{ doc.lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ doc.title }}</title>
+<style>
+:root {
+  --primary: {{ c.primary }}; --accent: {{ c.accent }}; --text: {{ c.text }};
+  --muted: {{ c.muted }}; --border: {{ c.border }}; --surface: {{ c.surface }};
+  --background: {{ c.background }}; --positive: {{ c.positive }}; --negative: {{ c.negative }};
+  --th-bg: {{ theme.header_bg }}; --th-text: {{ theme.table.header_text }}; --stripe: {{ theme.stripe }};
+  --font: {{ font_css | safe }};
+  --fs-small: {{ s.small }}pt; --fs-body: {{ s.body }}pt; --fs-large: {{ s.large }}pt;
+  --fs-h1: {{ s.h1 }}pt; --fs-h2: {{ s.h2 }}pt; --fs-h3: {{ s.h3 }}pt;
+  --fs-title: {{ s.title }}pt; --fs-metric: {{ s.metric }}pt;
+  --page-w: {{ doc.paper_mm[0] }}mm; --page-h: {{ doc.paper_mm[1] }}mm; --margin: {{ doc.setup.margin_mm }}mm;
+  --margin-top: {{ doc.margin_top_mm }}mm; --margin-bottom: {{ doc.margin_bottom_mm }}mm;
+  --gap: {{ gap }}px;
+}
+@page { size: {{ doc.paper_mm[0] }}mm {{ doc.paper_mm[1] }}mm; margin: {{ doc.margin_top_mm }}mm {{ doc.setup.margin_mm }}mm {{ doc.margin_bottom_mm }}mm; }
+{{ css | safe }}
+</style>
+</head>
+<body class="{{ 'mode-print' if print_mode else 'mode-screen' }}">
+{% for page in doc.pages %}
+<section class="page page--{{ page.layout }}" id="{{ page.id }}" data-page="{{ page.source_id }}"
+         style="{{ '' if print_mode else bg_css(page.background) }}">
+  {% if not print_mode and doc.page_has_header(page) %}
+    {% with band = doc.header, where = "head", pno = loop.index, ptotal = loop.length %}{% include "band.html.j2" %}{% endwith %}
+  {% endif %}
+  {% if page.layout == "cover" %}
+    {% include "cover.html.j2" %}
+  {% else %}
+    {% if page.title %}
+    <header class="page__head">
+      <h1>{{ page.title }}</h1>
+      {% if page.subtitle %}<p class="page__subtitle">{{ page.subtitle }}</p>{% endif %}
+    </header>
+    {% endif %}
+    {% if page.layout == "toc" %}
+      {% include "toc.html.j2" %}
+    {% endif %}
+    <div class="page__body">
+    {% for row in rows(page.blocks) %}
+      <div class="row">
+      {% for block in row %}
+        <div class="cell cell--{{ block.kind }}" style="{{ cell_style(block.width) }}"{% if block.id %} data-block="{{ block.id }}"{% endif %}>
+          {% include "blocks/" ~ block.kind ~ ".html.j2" %}
+        </div>
+      {% endfor %}
+      </div>
+    {% endfor %}
+    </div>
+  {% endif %}
+  {% if not print_mode and doc.page_has_footer(page) %}
+    {% with band = doc.footer, where = "foot", pno = loop.index, ptotal = loop.length %}{% include "band.html.j2" %}{% endwith %}
+  {% endif %}
+</section>
+{% endfor %}
+</body>
+</html>

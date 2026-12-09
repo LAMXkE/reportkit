@@ -1,0 +1,540 @@
+"""템플릿 + JSON 데이터 -> 문서(IR).
+
+여기서 하는 일
+  1. 어떤 페이지를 출력할지 결정 (enabled / profile / 실행 시 on·off / when / repeat)
+  2. 블록마다 표현식을 평가하고 값 포맷까지 끝낸다.
+
+페이지 출력 여부 결정 순서 (뒤에 오는 것이 이긴다)
+  page.enabled  ->  profile  ->  pages 오버라이드(데이터 _report.pages, 그 다음 함수 인자)
+  그 다음 page.when 조건이 거짓이면 제외 (데이터가 없으면 페이지도 없다).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterable
+from pathlib import Path
+from typing import Any
+
+from . import schema as S
+from .expr import Evaluator, ExpressionError
+from .formatting import format_value, to_number
+from .images import ImageData, ImageError, load_image, with_opacity
+from .ir import (
+    RKV,
+    Document,
+    RBackground,
+    RBand,
+    TocEntry,
+    Paragraph,
+    RBlock,
+    RChart,
+    RDivider,
+    RHeading,
+    RImage,
+    RMetric,
+    RMetrics,
+    RPage,
+    RSeries,
+    RSpacer,
+    RTable,
+    RText,
+    Run,
+)
+from .layout import parse_width
+from .theme import Theme
+
+
+class ResolveError(ValueError):
+    pass
+
+
+Ctx = dict[str, Any]
+
+_ON = {"on", "true", "yes", "1", "y"}
+_OFF = {"off", "false", "no", "0", "n"}
+
+
+def _to_bool(v: Any) -> bool:
+    if isinstance(v, bool):
+        return v
+    s = str(v).strip().lower()
+    if s in _ON:
+        return True
+    if s in _OFF:
+        return False
+    raise ResolveError(f"on/off 값을 이해할 수 없음: {v!r}")
+
+
+def get_field(row: Any, path: str) -> Any:
+    """'a.b.c' 경로로 dict/객체에서 값 꺼내기."""
+    cur = row
+    for part in path.split("."):
+        if cur is None:
+            return None
+        if isinstance(cur, dict):
+            cur = cur.get(part)
+        elif isinstance(cur, (list, tuple)) and part.isdigit():
+            idx = int(part)
+            cur = cur[idx] if idx < len(cur) else None
+        else:
+            cur = getattr(cur, part, None)
+    return cur
+
+
+# --------------------------------------------------------------- 페이지 선택
+def select_pages(tpl: S.Template, profile: str | None, overrides: dict[str, Any]) -> list[S.Page]:
+    ids = {p.id for p in tpl.pages}
+    unknown = [k for k in overrides if k not in ids]
+    if unknown:
+        raise ResolveError(f"pages 오버라이드에 없는 페이지 id: {unknown} (있는 id: {sorted(ids)})")
+
+    profile_set: set[str] | None = None
+    if profile:
+        if profile not in tpl.profiles:
+            raise ResolveError(f"없는 프로필: {profile} (있는 프로필: {sorted(tpl.profiles)})")
+        members = tpl.profiles[profile]
+        profile_set = None if "*" in members else set(members)
+
+    selected = []
+    for p in tpl.pages:
+        if p.id in overrides:
+            on = _to_bool(overrides[p.id])
+        elif profile_set is not None:
+            on = p.id in profile_set
+        else:
+            on = p.enabled
+        if on:
+            selected.append(p)
+    return selected
+
+
+# --------------------------------------------------------------- 텍스트
+_BOLD = re.compile(r"\*\*(.+?)\*\*")
+
+
+def parse_rich_text(text: str) -> list[Paragraph]:
+    """아주 작은 마크다운: **굵게**, '- ' 글머리표, 빈 줄 = 문단."""
+    paragraphs: list[Paragraph] = []
+    for block in re.split(r"\n\s*\n", text.strip()):
+        lines = block.split("\n")
+        buf: list[str] = []
+
+        def flush() -> None:
+            if buf:
+                paragraphs.append(Paragraph(_runs(" ".join(s.strip() for s in buf))))
+                buf.clear()
+
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith(("- ", "• ", "* ")):
+                flush()
+                paragraphs.append(Paragraph(_runs(stripped[2:].strip()), bullet=True))
+            elif stripped:
+                buf.append(stripped)
+        flush()
+    return paragraphs
+
+
+def _runs(s: str) -> list[Run]:
+    runs: list[Run] = []
+    pos = 0
+    for m in _BOLD.finditer(s):
+        if m.start() > pos:
+            runs.append(Run(s[pos : m.start()]))
+        runs.append(Run(m.group(1), bold=True))
+        pos = m.end()
+    if pos < len(s):
+        runs.append(Run(s[pos:]))
+    return runs or [Run("")]
+
+
+# --------------------------------------------------------------- 리졸버
+class Resolver:
+    def __init__(self, tpl: S.Template, base_dir: Path, theme: Theme, strict: bool = False):
+        self.tpl = tpl
+        self.base_dir = base_dir
+        self.theme = theme
+        self.ev = Evaluator(strict=strict)
+        self.warnings: list[str] = []
+        self._img_cache: dict[str, ImageData] = {}
+        self._bg_include_cover = False
+        self._toc_depth = {p.id: p.toc_depth for p in tpl.pages if p.layout == "toc"}
+        self._block_fns: dict[str, Callable[[Any, Ctx], RBlock | None]] = {
+            "heading": self._heading,
+            "text": self._text,
+            "metrics": self._metrics,
+            "table": self._table,
+            "chart": self._chart,
+            "image": self._image,
+            "kv": self._kv,
+            "spacer": self._spacer,
+            "divider": self._divider,
+        }
+
+    # ---- 진입점
+    def resolve(
+        self,
+        data: dict[str, Any] | None,
+        *,
+        profile: str | None = None,
+        pages: dict[str, Any] | None = None,
+    ) -> Document:
+        data = dict(data or {})
+        ctrl = data.pop("_report", None) or {}
+        profile = profile or ctrl.get("profile")
+        overrides = {**(ctrl.get("pages") or {}), **(pages or {})}
+
+        ctx: Ctx = {**data, "data": data}
+        meta = self.tpl.report
+        t = lambda s: self._safe(lambda: self.ev.text(s, ctx), "report")  # noqa: E731
+        report_info = {
+            "id": meta.id,
+            "title": t(meta.title),
+            "subtitle": t(meta.subtitle),
+            "author": t(meta.author),
+            "date": t(meta.date),
+        }
+        ctx["report"] = report_info
+
+        header = self._safe(lambda: self._band(self.tpl.header, ctx, "header"), "header")
+        footer = self._safe(lambda: self._band(self.tpl.footer, ctx, "footer"), "footer")
+        doc_bg = self._safe(lambda: self._background(self.tpl.background, ctx), "background")
+
+        out_pages: list[RPage] = []
+        for page in select_pages(self.tpl, profile, overrides):
+            for pid, pctx in self._expand_repeat(page, ctx):
+                where = f"page '{pid}'"
+                if not self._safe(lambda: self.ev.truthy(page.when, pctx), where):
+                    continue
+                rpage = self._page(page, pid, pctx)
+                rpage.background = self._safe(lambda: self._page_background(page, pctx, doc_bg), where)
+                out_pages.append(rpage)
+        self._fill_toc(out_pages)
+
+        return Document(
+            id=meta.id,
+            title=report_info["title"] or "",
+            subtitle=report_info["subtitle"],
+            author=report_info["author"],
+            date=report_info["date"],
+            lang=meta.lang,
+            header=header,
+            footer=footer,
+            setup=self.tpl.page_setup,
+            theme=self.theme,
+            pages=out_pages,
+            logo=self._safe(lambda: self._img(meta.logo, ctx), "report.logo")
+            or (header.logo if header else None),
+            warnings=self.warnings,
+        )
+
+    # ---- 공통
+    def _safe(self, fn: Callable[[], Any], where: str) -> Any:
+        try:
+            return fn()
+        except (ExpressionError, ValueError, TypeError) as e:
+            raise ResolveError(f"[{where}] {e}") from e
+
+    def _expand_repeat(self, page: S.Page, ctx: Ctx) -> Iterable[tuple[str, Ctx]]:
+        if not page.repeat:
+            yield page.id, ctx
+            return
+        items = self._safe(lambda: self.ev.expr(page.repeat.over, ctx), f"page '{page.id}' repeat")
+        items = list(items or [])
+        n = len(items)
+        for i, item in enumerate(items):
+            loop = {"index": i + 1, "index0": i, "first": i == 0, "last": i == n - 1, "length": n}
+            yield f"{page.id}-{i + 1}", {**ctx, page.repeat.as_: item, "loop": loop}
+
+    def _page(self, page: S.Page, pid: str, ctx: Ctx) -> RPage:
+        blocks: list[RBlock] = []
+        for i, b in enumerate(page.blocks):
+            where = f"page '{pid}' block #{i + 1} ({b.type}{' ' + b.id if b.id else ''})"
+            for bctx in self._block_contexts(b, ctx, where):
+                if not self._safe(lambda: self.ev.truthy(b.when, bctx), where):
+                    continue
+                rb = self._safe(lambda: self._block_fns[b.type](b, bctx), where)
+                if rb is None:
+                    continue
+                rb.width = parse_width(b.width)
+                rb.id = b.id
+                blocks.append(rb)
+        return RPage(
+            id=pid,
+            source_id=page.id,
+            title=self.ev.text(page.title, ctx),
+            subtitle=self.ev.text(page.subtitle, ctx),
+            layout=page.layout,
+            blocks=blocks,
+            show_header=page.header,
+            show_footer=page.footer,
+        )
+
+    def _block_contexts(self, b: Any, ctx: Ctx, where: str) -> list[Ctx]:
+        """블록 repeat: 리스트 항목마다 컨텍스트 하나."""
+        if not b.repeat:
+            return [ctx]
+        items = list(self._safe(lambda: self.ev.expr(b.repeat.over, ctx), where) or [])
+        n = len(items)
+        return [
+            {
+                **ctx,
+                b.repeat.as_: it,
+                "loop": {"index": i + 1, "index0": i, "first": i == 0, "last": i == n - 1, "length": n},
+            }
+            for i, it in enumerate(items)
+        ]
+
+    # ---- 목차
+    def _fill_toc(self, pages: list[RPage]) -> None:
+        tocs = [p for p in pages if p.layout == "toc"]
+        if not tocs:
+            return
+        depth = max(self._toc_depth.get(p.source_id, 1) for p in tocs)
+        entries: list[TocEntry] = []
+        for p in pages:
+            if p.layout in ("cover", "toc") or not p.title:
+                continue
+            entries.append(TocEntry(1, p.title, p.id, p.id))
+            if depth >= 2:
+                for j, b in enumerate(p.blocks):
+                    if isinstance(b, RHeading) and b.level <= 2:
+                        b.anchor = f"{p.id}--h{j}"
+                        entries.append(TocEntry(2, b.text, b.anchor, p.id))
+        for t in tocs:
+            d = self._toc_depth.get(t.source_id, 1)
+            t.toc = [e for e in entries if e.level <= d]
+
+    # ---- 머리글/바닥글/배경
+    def _img(self, src: Any, ctx: Ctx) -> ImageData | None:
+        v = self.ev.value(src, ctx) if isinstance(src, str) else src
+        if v in (None, ""):
+            return None
+        key = v if isinstance(v, str) and len(v) < 2048 else None
+        if key and key in self._img_cache:
+            return self._img_cache[key]
+        img = load_image(v, self.base_dir)
+        if key:
+            self._img_cache[key] = img
+        return img
+
+    def _band(self, spec: S.Band | str | None, ctx: Ctx, kind: str) -> RBand | None:
+        if spec is None:
+            if kind == "header":
+                return None
+            spec = S.Band(right="{page} / {pages}")
+        elif isinstance(spec, str):
+            spec = S.Band(right=spec) if kind == "header" else S.Band(left=spec, right="{page} / {pages}")
+        t = self.theme
+        filled = bool(spec.background or spec.image)
+        return RBand(
+            left=self.ev.text(spec.left, ctx),
+            center=self.ev.text(spec.center, ctx),
+            right=self.ev.text(spec.right, ctx),
+            logo=self._img(spec.logo, ctx),
+            logo_position=spec.logo_position,
+            logo_height_mm=spec.logo_height_mm,
+            height_mm=spec.height_mm,
+            background=spec.background,
+            image=self._img(spec.image, ctx),
+            image_fit=spec.image_fit,
+            color=spec.color or ("#FFFFFF" if filled else t.colors.muted),
+            font_size=spec.font_size or t.sizes.small - 0.5,
+            border=spec.border and not filled,
+            show_on_cover=spec.show_on_cover,
+        )
+
+    def _background(self, spec: S.Background | str | None, ctx: Ctx) -> RBackground | None:
+        if spec is None:
+            return None
+        if isinstance(spec, str):
+            spec = S.Background(image=spec)
+        img = self._img(spec.image, ctx)
+        if img is not None:
+            img = with_opacity(img, spec.opacity)
+        if img is None and not spec.color:
+            return None
+        bg = RBackground(image=img, color=spec.color, fit=spec.fit)
+        self._bg_include_cover = spec.include_cover
+        return bg
+
+    def _page_background(self, page: S.Page, ctx: Ctx, doc_bg: RBackground | None) -> RBackground | None:
+        if page.background is False:
+            return None
+        if page.background is None or page.background is True:
+            if page.layout == "cover" and not self._bg_include_cover:
+                return None
+            return doc_bg
+        return self._background(page.background, ctx)
+
+    def _rows(self, source: Any, ctx: Ctx, what: str) -> list[Any]:
+        rows = self.ev.expr(source, ctx) if isinstance(source, str) else source
+        if rows is None:
+            self.warnings.append(f"{what}: 데이터가 비어 있음 ({source!r})")
+            return []
+        if isinstance(rows, dict):
+            rows = [{"key": k, "value": v} for k, v in rows.items()]
+        if not isinstance(rows, (list, tuple)):
+            raise ResolveError(f"{what}: 리스트가 아님 ({type(rows).__name__})")
+        return list(rows)
+
+    def _items(self, source: Any, ctx: Ctx, model: type) -> list[Any]:
+        """metrics/kv 처럼 '항목 리스트'를 받는 필드: 표현식이든 YAML 리스트든 지원."""
+        raw = self.ev.expr(source, ctx) if isinstance(source, str) else source
+        out = []
+        for it in raw or []:
+            if isinstance(it, dict):
+                it = {k: (self.ev.value(v, ctx) if k != "format" else v) for k, v in it.items()}
+            out.append(model.model_validate(it))
+        return out
+
+    # ---- 블록별
+    def _heading(self, b: S.HeadingBlock, ctx: Ctx) -> RHeading:
+        return RHeading(text=self.ev.text(b.text, ctx) or "", level=b.level)
+
+    def _text(self, b: S.TextBlock, ctx: Ctx) -> RText | None:
+        text = self.ev.text(b.text, ctx) or ""
+        if not text.strip():
+            return None
+        return RText(paragraphs=parse_rich_text(text), align=b.align, size=b.size, tone=b.tone)
+
+    def _metrics(self, b: S.MetricsBlock, ctx: Ctx) -> RMetrics:
+        items = []
+        for m in self._items(b.items, ctx, S.Metric):
+            delta_n = to_number(m.delta)
+            sentiment = 0
+            if delta_n:
+                sentiment = (1 if delta_n > 0 else -1) * (1 if m.good == "up" else -1)
+            items.append(
+                RMetric(
+                    label=str(m.label),
+                    value=format_value(m.value, m.format),
+                    delta=None if m.delta is None else format_value(m.delta, m.delta_format),
+                    delta_label=m.delta_label,
+                    sentiment=sentiment,
+                    note=None if m.note is None else str(m.note),
+                )
+            )
+        return RMetrics(items=items, columns=b.columns or min(max(len(items), 1), 4))
+
+    def _table(self, b: S.TableBlock, ctx: Ctx) -> RTable:
+        rows = self._rows(b.data, ctx, "table")
+        if b.sort_by:
+            key, desc = b.sort_by.lstrip("-"), b.sort_by.startswith("-")
+
+            def sort_key(r: Any) -> tuple[int, Any]:
+                v = get_field(r, key)
+                n = to_number(v)
+                return (0, n) if n is not None else (1, str(v))
+
+            present = [r for r in rows if get_field(r, key) is not None]
+            missing = [r for r in rows if get_field(r, key) is None]  # 값 없는 행은 항상 뒤로
+            rows = sorted(present, key=sort_key, reverse=desc) + missing
+        if b.max_rows:
+            rows = rows[: b.max_rows]
+
+        cols = b.columns
+        if not cols:
+            keys = list(rows[0].keys()) if rows and isinstance(rows[0], dict) else []
+            cols = [S.Column(field=k) for k in keys] or [S.Column(label="")]  # 데이터·컬럼 모두 없을 때
+
+        def cell_raw(row: Any, c: S.Column) -> Any:
+            if c.value:
+                return self.ev.value(c.value, {**ctx, "row": row})
+            return get_field(row, c.field) if c.field else None
+
+        raw = [[cell_raw(r, c) for c in cols] for r in rows]
+        body = [[format_value(v, c.format) for v, c in zip(rr, cols)] for rr in raw]
+
+        aligns = []
+        for j, c in enumerate(cols):
+            if c.align:
+                aligns.append(c.align)
+            else:
+                sample = next((rr[j] for rr in raw if rr[j] is not None), None)
+                aligns.append(
+                    "right" if isinstance(sample, (int, float)) and not isinstance(sample, bool) else "left"
+                )
+
+        total = None
+        if b.total:
+            total = []
+            for j, c in enumerate(cols):
+                if j == 0:
+                    total.append(self.ev.text(b.total.label, ctx) or "")
+                elif c.field and c.field in b.total.sum:
+                    s = sum(to_number(rr[j]) or 0 for rr in raw)
+                    total.append(format_value(s, c.format))
+                else:
+                    total.append("")
+
+        widths = [c.width for c in cols]
+        return RTable(
+            title=self.ev.text(b.title, ctx),
+            header=[self.ev.text(c.label, ctx) or c.field or "" for c in cols],
+            rows=body,
+            aligns=aligns,
+            col_widths=widths if all(w for w in widths) else None,
+            total=total,
+            striped=b.striped,
+        )
+
+    def _chart(self, b: S.ChartBlock, ctx: Ctx) -> RChart:
+        rows = self._rows(b.data, ctx, "chart")
+        cats = [format_value(get_field(r, b.x), None, null="") for r in rows]
+        series = [
+            RSeries(
+                label=self.ev.text(s.label, ctx) or s.field,
+                values=[to_number(get_field(r, s.field)) for r in rows],
+                color=s.color or self.theme.series_color(i),
+            )
+            for i, s in enumerate(b.series)
+        ]
+        is_pie = b.chart in ("pie", "donut")
+        if is_pie and len(series) != 1:
+            raise ResolveError("pie/donut 차트는 series 가 1개여야 함")
+        legend = b.legend if b.legend is not None else (is_pie or len(series) > 1)
+        return RChart(
+            chart=b.chart,
+            title=self.ev.text(b.title, ctx),
+            categories=cats,
+            series=series,
+            point_colors=[self.theme.series_color(i) for i in range(len(cats))] if is_pie else [],
+            height=b.height,
+            value_format=b.value_format,
+            show_values=b.show_values,
+            legend=legend,
+        )
+
+    def _image(self, b: S.ImageBlock, ctx: Ctx) -> RImage | None:
+        try:
+            img = self._img(b.src, ctx)
+        except ImageError as e:
+            if self.ev.strict:
+                raise
+            self.warnings.append(str(e))
+            return None
+        if img is None:
+            self.warnings.append(f"이미지 소스가 비어 있음: {b.src!r}")
+            return None
+        return RImage(
+            image=img,
+            caption=self.ev.text(b.caption, ctx),
+            height=b.height,
+            align=b.align,
+            fit=b.fit,
+            border=b.border,
+        )
+
+    def _kv(self, b: S.KVBlock, ctx: Ctx) -> RKV:
+        items = [
+            (str(it.label), format_value(it.value, it.format)) for it in self._items(b.items, ctx, S.KVItem)
+        ]
+        return RKV(items=items, columns=b.columns)
+
+    def _spacer(self, b: S.SpacerBlock, ctx: Ctx) -> RSpacer:
+        return RSpacer(size=b.size)
+
+    def _divider(self, b: S.DividerBlock, ctx: Ctx) -> RDivider:
+        return RDivider()

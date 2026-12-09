@@ -1,0 +1,9 @@
+<nav class="toc">
+  <ol>
+  {% for e in page.toc %}
+    <li class="toc__item toc__item--{{ e.level }}">
+      <a href="#{{ e.target }}"><span class="toc__title">{{ e.title }}</span><span class="toc__dots"></span>{% if not print_mode %}<span class="toc__page">{{ page_no[e.target] }}</span>{% endif %}</a>
+    </li>
+  {% endfor %}
+  </ol>
+</nav>

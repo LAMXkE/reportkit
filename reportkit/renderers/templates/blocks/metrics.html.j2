@@ -1,0 +1,14 @@
+<div class="metrics" style="grid-template-columns: repeat({{ block.columns }}, 1fr)">
+{% for m in block.items %}
+  <div class="metric">
+    <div class="metric__label">{{ m.label }}</div>
+    <div class="metric__value">{{ m.value }}</div>
+    {% if m.delta %}
+    <div class="metric__delta {{ 'is-good' if m.sentiment > 0 else ('is-bad' if m.sentiment < 0 else '') }}">
+      {{ m.delta }}{% if m.delta_label %} <span class="metric__delta-label">{{ m.delta_label }}</span>{% endif %}
+    </div>
+    {% endif %}
+    {% if m.note %}<div class="metric__note">{{ m.note }}</div>{% endif %}
+  </div>
+{% endfor %}
+</div>

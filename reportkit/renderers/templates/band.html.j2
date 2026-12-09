@@ -1,0 +1,10 @@
+{#- 머리글/바닥글 띠. band, where(head|foot), pno, ptotal(페이지 번호) 를 받는다. -#}
+{% set texts = band.texts(pno, ptotal) %}
+<div class="band band--{{ where }}{{ ' band--filled' if band.filled }}{{ ' band--border' if band.border }}"
+     style="height: {{ band.height_mm }}mm; color: {{ band.color }}; font-size: {{ band.font_size }}pt; {{ band_css(band) }}">
+  {% if band.logo and band.logo_position == "left" %}<img class="band__logo" src="{{ band.logo.data_uri() }}" style="height: {{ band.logo_height_mm }}mm" alt="">{% endif %}
+  <span class="band__l">{{ texts[0] }}</span>
+  <span class="band__c">{{ texts[1] }}</span>
+  <span class="band__r">{{ texts[2] }}</span>
+  {% if band.logo and band.logo_position == "right" %}<img class="band__logo" src="{{ band.logo.data_uri() }}" style="height: {{ band.logo_height_mm }}mm" alt="">{% endif %}
+</div>

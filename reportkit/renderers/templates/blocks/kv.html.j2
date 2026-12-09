@@ -1,0 +1,3 @@
+<dl class="kv" style="grid-template-columns: repeat({{ block.columns }}, minmax(0, 1fr) minmax(0, 2fr))">
+{% for label, value in block.items %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+</dl>

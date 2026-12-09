@@ -1,0 +1,12 @@
+id: cover
+layout: cover
+title: "{{ report.title }}"
+subtitle: "{{ period.label }}"
+background:                 # 표지 전용 배경 이미지
+  image: assets/cover_bg.jpg
+  fit: cover
+blocks:
+  - type: text
+    tone: muted
+    text: |
+      {{ period.year }}년 1월부터 {{ period.month }}월까지의 매출, 제품, 지역별 실적을 정리했습니다.

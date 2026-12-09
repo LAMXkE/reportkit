@@ -1,0 +1,382 @@
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+import yaml
+from docx import Document as Docx
+from pptx import Presentation
+from pypdf import PdfReader
+
+from reportkit import Report, ResolveError, TemplateError
+from reportkit.formatting import format_value
+from reportkit.layout import group_rows, parse_width
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE = ROOT / "examples" / "monthly_sales" / "report.yaml"
+DATA = json.loads((EXAMPLE.parent / "data.json").read_text(encoding="utf-8"))
+
+
+def page_ids(doc):
+    return [p.source_id for p in doc.pages]
+
+
+# ------------------------------------------------------------ 포맷
+@pytest.mark.parametrize(
+    "value, spec, expected",
+    [
+        (1234.5, "number", "1,234"),
+        (1234.5, "number:1", "1,234.5"),
+        (0.1234, "percent:1", "12.3%"),
+        (0.05, "+percent:1", "+5.0%"),
+        (-0.05, "+percent:1", "-5.0%"),
+        (1234, "currency", "₩1,234"),
+        (1234, "currency:USD", "$1,234.00"),
+        (1234, "won", "1,234원"),
+        (912_000_000, "compact_ko", "9.1억"),
+        (35_000, "compact_ko", "3.5만"),
+        (1_200_000, "compact", "1.2M"),
+        ("2026-12-01", "date:%Y년 %m월", "2026년 12월"),
+        (3.14159, "{:.2f}", "3.14"),
+        (None, "number", "-"),
+    ],
+)
+def test_format_value(value, spec, expected):
+    assert format_value(value, spec) == expected
+
+
+def test_unknown_format():
+    with pytest.raises(ValueError):
+        format_value(1, "bogus")
+
+
+def test_layout_rows():
+    assert parse_width("1/2") == 0.5 and parse_width("25%") == 0.25
+
+    class B:
+        def __init__(self, w):
+            self.width = w
+
+    rows = group_rows([B(0.5), B(0.5), B(1), B(0.6), B(0.6)])
+    assert [len(r) for r in rows] == [2, 1, 1, 1]
+
+
+# ------------------------------------------------------------ 페이지 on/off
+def test_default_pages_and_repeat():
+    doc = Report.load(EXAMPLE).build(DATA)
+    assert page_ids(doc) == ["cover", "toc", "summary", "products", "showcase", "region", "region", "region"]
+    assert [p.id for p in doc.pages if p.source_id == "region"] == ["region-1", "region-2", "region-3"]
+    assert doc.pages[5].title == "수도권 실적"
+
+
+def test_toggle_by_argument():
+    doc = Report.load(EXAMPLE).build(DATA, pages={"products": False, "appendix": "on"})
+    assert "products" not in page_ids(doc) and page_ids(doc)[-1] == "appendix"
+
+
+def test_toggle_in_data_json():
+    data = {**DATA, "_report": {"pages": {"region": False}}}
+    assert "region" not in page_ids(Report.load(EXAMPLE).build(data))
+
+
+def test_argument_beats_data():
+    data = {**DATA, "_report": {"pages": {"region": False}}}
+    assert "region" in page_ids(Report.load(EXAMPLE).build(data, pages={"region": True}))
+
+
+def test_profile():
+    rep = Report.load(EXAMPLE)
+    assert page_ids(rep.build(DATA, profile="executive")) == ["cover", "summary"]
+    assert page_ids(rep.build(DATA, profile="sales"))[:3] == ["cover", "toc", "products"]
+    assert page_ids(rep.build(DATA, profile="executive", pages={"appendix": True})) == [
+        "cover",
+        "summary",
+        "appendix",
+    ]
+
+
+def test_page_when_condition():
+    data = {k: v for k, v in DATA.items() if k != "notes"}
+    assert "appendix" not in page_ids(Report.load(EXAMPLE).build(data, pages={"appendix": True}))
+
+
+def test_unknown_page_id_is_error():
+    with pytest.raises(ResolveError):
+        Report.load(EXAMPLE).build(DATA, pages={"nope": False})
+
+
+def test_block_when():
+    doc = Report.load(EXAMPLE).build(DATA)
+    regions = [p for p in doc.pages if p.source_id == "region"]
+    kinds = [[b.kind for b in p.blocks] for p in regions]
+    # 충청권(2번째)만 목표 미달 → 안내 문구(text) 있음
+    assert "text" not in kinds[0] and "text" in kinds[1] and "text" not in kinds[2]
+
+
+# ------------------------------------------------------------ 값 바인딩
+def test_table_values():
+    doc = Report.load(EXAMPLE).build(DATA)
+    table = next(b for b in doc.pages[3].blocks if b.kind == "table")
+    assert table.rows[0][0] == "스마트 정수기 S2"  # 매출 내림차순
+    assert table.rows[0][-1] == "6.6억"  # 계산 컬럼 21.4억 × 31%
+    assert table.total[0] == "합계" and table.total[2] == "91.6억"
+    assert table.aligns[2] == "right" and table.aligns[1] == "center"
+
+
+def test_metrics_sentiment():
+    doc = Report.load(EXAMPLE).build(DATA)
+    m = doc.pages[2].blocks[0].items
+    assert m[0].value == "91.6억" and m[0].delta == "+8.1%" and m[0].sentiment == 1
+    assert m[3].sentiment == -1  # 판관비 증가는 나쁨 (good: down)
+
+
+def test_strict_mode_catches_typo(tmp_path):
+    tpl = {
+        "report": {"title": "t"},
+        "pages": [{"id": "p", "blocks": [{"type": "text", "text": "{{ nothing.here }}"}]}],
+    }
+    path = tmp_path / "r.yaml"
+    path.write_text(yaml.safe_dump(tpl, allow_unicode=True), encoding="utf-8")
+    assert Report.load(path).build({}).pages[0].blocks == []  # 느슨한 모드: 빈 텍스트는 생략
+    with pytest.raises(ResolveError):
+        Report.load(path).build({}, strict=True)
+
+
+# ------------------------------------------------------------ 템플릿 검증
+def test_schema_rejects_unknown_key(tmp_path):
+    path = tmp_path / "bad.yaml"
+    path.write_text(
+        "report: {title: t}\npages:\n  - id: a\n    blocks:\n      - {type: text, txt: oops}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(TemplateError):
+        Report.load(path)
+
+
+def test_include_override_and_theme_extends(tmp_path):
+    (tmp_path / "p.yaml").write_text("id: a\nblocks: [{type: text, text: hi}]\n", encoding="utf-8")
+    (tmp_path / "r.yaml").write_text(
+        "report: {title: t}\n"
+        "theme: {extends: default, colors: {primary: '#112233'}}\n"
+        "pages:\n  - include: p.yaml\n    enabled: false\n",
+        encoding="utf-8",
+    )
+    rep = Report.load(tmp_path / "r.yaml")
+    assert rep.template.pages[0].enabled is False
+    assert rep.theme.colors.primary == "#112233" and rep.theme.colors.accent == "#E07A1F"
+
+
+# ------------------------------------------------------------ 렌더러
+def _image_template(tmp_path):
+    from PIL import Image
+
+    Image.new("RGB", (200, 100), "#1F4E79").save(tmp_path / "logo.png")
+    tpl = {
+        "report": {"title": "이미지 테스트"},
+        "pages": [
+            {
+                "id": "p",
+                "title": "그림",
+                "blocks": [
+                    {"type": "image", "src": "logo.png", "caption": "로고", "width": "1/2"},
+                    {"type": "kv", "width": "1/2", "items": [{"label": "a", "value": 1}]},
+                    {"type": "spacer"},
+                    {"type": "divider"},
+                    {
+                        "type": "chart",
+                        "chart": "stacked_bar",
+                        "data": "rows",
+                        "x": "k",
+                        "series": [{"field": "a"}, {"field": "b"}],
+                        "show_values": True,
+                    },
+                    {"type": "chart", "chart": "area", "data": "rows", "x": "k", "series": [{"field": "a"}]},
+                    {"type": "chart", "chart": "pie", "data": "rows", "x": "k", "series": [{"field": "a"}]},
+                    {"type": "table", "data": "empty"},
+                ],
+            }
+        ],
+    }
+    (tmp_path / "r.yaml").write_text(yaml.safe_dump(tpl, allow_unicode=True), encoding="utf-8")
+    return tmp_path / "r.yaml", {
+        "rows": [{"k": "x", "a": 1, "b": 2}, {"k": "y", "a": 3, "b": None}],
+        "empty": [],
+    }
+
+
+@pytest.mark.parametrize("fmt", ["html", "docx", "pptx"])
+def test_all_block_types_render(tmp_path, fmt):
+    path, data = _image_template(tmp_path)
+    out = Report.load(path).render(data, formats=[fmt], out_dir=tmp_path / "out")[fmt]
+    assert out.stat().st_size > 1000
+
+
+def test_render_example_office(tmp_path):
+    res = Report.load(EXAMPLE).render(DATA, formats=["html", "docx", "pptx"], out_dir=tmp_path)
+    html = res["html"].read_text(encoding="utf-8")
+    assert html.count('<section class="page') == 8 and "<svg" in html
+    assert "&#34;" not in html.split("</style>")[0]
+    assert 'href="#summary"' in html and "band--head" in html and "1 / 8" not in html  # 표지엔 바닥글 없음
+
+    d = Docx(res["docx"])
+    assert [p.text for p in d.paragraphs if p.style.name == "Heading 1"][:2] == ["핵심 요약", "제품별 실적"]
+
+    prs = Presentation(res["pptx"])
+    charts = [s for slide in prs.slides for s in slide.shapes if s.has_chart]
+    assert len(prs.slides) >= 8 and len(charts) == 6  # 요약 2 + 제품 1 + 지역 3
+    toc_slide = prs.slides[1]
+    linked = [sh for sh in toc_slide.shapes if sh.click_action.target_slide is not None]
+    assert len(linked) == 6 and linked[0].text_frame.text.endswith("3")
+
+
+def test_render_pdf_reportlab(tmp_path):
+    res = Report.load(EXAMPLE).render(DATA, formats=["pdf"], out_dir=tmp_path)
+    reader = PdfReader(res["pdf"])
+    assert len(reader.pages) == 8
+    toc_text = reader.pages[1].extract_text()
+    assert "핵심 요약" in toc_text and "3" in toc_text  # 목차에 실제 쪽 번호
+    assert "2 / 8" in toc_text  # 바닥글 {page} / {pages}
+    assert [o.title for o in reader.outline][:2] == ["핵심 요약", "제품별 실적"]  # PDF 책갈피
+
+
+@pytest.mark.skipif(
+    not any(shutil.which(c) for c in ("google-chrome", "chromium", "chromium-browser")),
+    reason="Chrome 없음",
+)
+def test_render_pdf_chrome(tmp_path):
+    res = Report.load(EXAMPLE).render(
+        DATA, formats=["pdf"], out_dir=tmp_path, profile="executive", options={"pdf_engine": "chrome"}
+    )
+    assert len(PdfReader(res["pdf"]).pages) == 2
+
+
+# ------------------------------------------------------------ 이미지/머리글/배경/목차
+def _png_bytes(color="#1F4E79", size=(40, 20)):
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", size, color).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_image_sources(tmp_path):
+    import base64
+
+    from reportkit.images import ImageError, fit_image, load_image, with_opacity
+
+    raw = _png_bytes()
+    (tmp_path / "a.png").write_bytes(raw)
+    b64 = base64.b64encode(raw).decode()
+    for src in ("a.png", str(tmp_path / "a.png"), f"data:image/png;base64,{b64}", b64, raw):
+        img = load_image(src, tmp_path)
+        assert (img.width, img.height) == (40, 20)
+    with pytest.raises(ImageError):
+        load_image("missing.png", tmp_path)
+    with pytest.raises(ImageError):
+        load_image(b"<svg xmlns='x'></svg>", tmp_path)
+
+    img = load_image(raw, tmp_path)
+    assert fit_image(img, 1, 1, "cover").image.width == 20  # 정사각형으로 잘림
+    pl = fit_image(img, 4, 4, "contain")
+    assert pl.w == 4 and pl.h == 2 and pl.y == 1
+    assert with_opacity(img, 0.5).mime == "image/png"
+
+
+def _band_template(tmp_path, extra: dict):
+    (tmp_path / "logo.png").write_bytes(_png_bytes())
+    tpl = {
+        "report": {"title": "머리글 테스트"},
+        "header": {"left": "왼쪽", "right": "{page}/{pages}", "logo": "logo.png", "background": "#123456"},
+        "footer": "바닥",
+        "background": {"image": "logo.png", "opacity": 0.1},
+        "pages": [
+            {"id": "c", "layout": "cover", "title": "표지"},
+            {"id": "t", "layout": "toc", "title": "목차", "toc_depth": 2},
+            {"id": "a", "title": "가", "blocks": [{"type": "heading", "text": "가-1", "level": 1}]},
+            {"id": "b", "title": "나", "header": False, "background": False},
+        ],
+        **extra,
+    }
+    (tmp_path / "r.yaml").write_text(yaml.safe_dump(tpl, allow_unicode=True), encoding="utf-8")
+    return Report.load(tmp_path / "r.yaml")
+
+
+def test_bands_backgrounds_toc_resolved(tmp_path):
+    doc = _band_template(tmp_path, {}).build({})
+    assert doc.header.logo is not None and doc.header.color == "#FFFFFF" and not doc.header.border
+    assert doc.footer.texts(2, 5) == ("바닥", "", "2 / 5")
+    cover, toc, a, b = doc.pages
+    assert not doc.page_has_header(cover) and doc.page_has_header(a) and not doc.page_has_header(b)
+    assert cover.background is None and a.background is not None and b.background is None
+    assert [(e.level, e.title) for e in toc.toc] == [(1, "가"), (2, "가-1"), (1, "나")]
+    assert doc.margin_top_mm >= doc.header.height_mm
+
+
+@pytest.mark.parametrize("fmt", ["html", "docx", "pptx", "pdf"])
+def test_bands_render(tmp_path, fmt):
+    rep = _band_template(tmp_path, {})
+    out = rep.render({}, formats=[fmt], out_dir=tmp_path / "out")[fmt]
+    assert out.stat().st_size > 1000
+    if fmt == "pdf":
+        r = PdfReader(out)
+        assert "3/4" in r.pages[2].extract_text()  # 머리글 쪽 번호
+        assert "가-1" in r.pages[1].extract_text()  # 목차 2단계
+    if fmt == "docx":
+        d = Docx(out)
+        assert len(d.sections) == 4
+        xml = d.sections[2].header._element.xml
+        assert 'behindDoc="1"' in xml and "PAGE" in xml
+
+
+def test_block_repeat_gallery(tmp_path):
+    raw = _png_bytes()
+    import base64
+
+    uri = "data:image/png;base64," + base64.b64encode(raw).decode()
+    tpl = {
+        "report": {"title": "t"},
+        "pages": [
+            {
+                "id": "p",
+                "blocks": [
+                    {
+                        "type": "image",
+                        "repeat": {"over": "items", "as": "it"},
+                        "width": "1/3",
+                        "src": "{{ it.img }}",
+                        "caption": "{{ it.name }} ({{ loop.index }})",
+                        "fit": "cover",
+                        "height": 1,
+                    }
+                ],
+            }
+        ],
+    }
+    (tmp_path / "r.yaml").write_text(yaml.safe_dump(tpl, allow_unicode=True), encoding="utf-8")
+    doc = Report.load(tmp_path / "r.yaml").build({"items": [{"name": n, "img": uri} for n in "가나다"]})
+    imgs = doc.pages[0].blocks
+    assert [b.caption for b in imgs] == ["가 (1)", "나 (2)", "다 (3)"] and imgs[0].width == pytest.approx(
+        1 / 3
+    )
+    assert len(group_rows(imgs)) == 1
+
+
+def test_pdf_font_fallback_warns(tmp_path, monkeypatch):
+    """한글 TTF 를 못 찾아도 PDF 는 만들어지고 경고가 남는다."""
+    from reportkit.renderers import pdf_fonts
+
+    monkeypatch.delenv("REPORTKIT_PDF_FONT", raising=False)
+    monkeypatch.delenv("REPORTKIT_PDF_FONT_BOLD", raising=False)
+    monkeypatch.setattr(pdf_fonts, "KNOWN", [])
+    monkeypatch.setattr(pdf_fonts, "_fc_list_pair", lambda: (None, None))
+    monkeypatch.setattr(pdf_fonts, "_package_pair", lambda: (None, None))
+    pdf_fonts.register_fonts.cache_clear()
+    try:
+        rep = Report.load(EXAMPLE)
+        res = rep.render(DATA, formats=["pdf"], out_dir=tmp_path, profile="executive")
+        assert res["pdf"].stat().st_size > 1000
+        assert any("fonts-nanum" in w for w in rep.last_warnings)
+    finally:
+        pdf_fonts.register_fonts.cache_clear()
