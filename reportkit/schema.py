@@ -236,7 +236,8 @@ class BandFlex(BandItemBase):
     type: Literal["flex"]
     direction: Literal["row", "column"] = "row"
     justify: Justify = "start"
-    align: Literal["start", "center", "end"] = "center"
+    align: CrossAlign = "stretch"
+    """교차축 정렬. stretch(기본)면 자식이 교차축을 꽉 채운다 → column 안의 row 가 전체 폭을 가짐."""
     gap: float = 2
     items: list["BandItem"]
 
@@ -256,7 +257,7 @@ class Band(_Model):
     items: list[BandItem] | None = None
     """flex 항목 목록 (text / image / spacer / flex). 주면 left/center/right/logo 대신 이걸로 배치."""
     justify: Justify = "start"
-    align: Literal["start", "center", "end"] = "center"
+    align: CrossAlign = "center"
     gap: float = 3
     """항목 사이 간격 (mm)."""
     padding_mm: float | str | None = None

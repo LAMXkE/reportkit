@@ -813,3 +813,43 @@ def test_legacy_band_still_works(tmp_path):
     t = {p.text: p for p in layout_band(doc.header, 210, 20, 1, 1) if isinstance(p, PText)}
     assert t["L"].align == "left" and t["C"].align == "center" and t["R"].align == "right"
     assert t["C"].x + t["C"].w / 2 == pytest.approx(105, abs=0.01)  # 가운데는 정확히 용지 가운데
+
+
+def test_two_line_header(tmp_path):
+    """column 안의 row 가 전체 폭을 갖고(stretch), justify: between 으로 양 끝에 붙는다."""
+    from reportkit.band_layout import layout_band
+
+    def row(a, b):
+        return {
+            "type": "flex",
+            "justify": "between",
+            "items": [{"type": "text", "text": a}, {"type": "text", "text": b}],
+        }
+
+    _write(
+        tmp_path / "r.yaml",
+        {
+            "report": {"title": "t"},
+            "header": {
+                "height_mm": 20,
+                "items": [
+                    {
+                        "type": "flex",
+                        "direction": "column",
+                        "grow": 1,
+                        "items": [row("왼1", "오1"), row("왼2", "{page}")],
+                    }
+                ],
+            },
+            "pages": [{"id": "a"}],
+        },
+    )
+    rep = Report.load(tmp_path / "r.yaml")
+    doc = rep.build({})
+    assert doc.margin_top_mm == 25
+    p = {x.text: x for x in layout_band(doc.header, 210, 18, 7, 9)}
+    assert p["왼1"].x == pytest.approx(18) and p["왼2"].x == pytest.approx(18)
+    assert p["오1"].x + p["오1"].w == pytest.approx(192) and p["7"].x + p["7"].w == pytest.approx(192)
+    assert p["왼2"].y > p["왼1"].y
+    for fmt in ("html", "pdf", "docx", "pptx"):
+        rep.render({}, formats=[fmt], out_dir=tmp_path / "o")

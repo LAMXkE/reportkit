@@ -116,7 +116,8 @@
           "enum": [
             "start",
             "center",
-            "end"
+            "end",
+            "stretch"
           ],
           "title": "Align",
           "type": "string"
@@ -358,11 +359,12 @@
           "type": "string"
         },
         "align": {
-          "default": "center",
+          "default": "stretch",
           "enum": [
             "start",
             "center",
-            "end"
+            "end",
+            "stretch"
           ],
           "title": "Align",
           "type": "string"

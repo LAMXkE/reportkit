@@ -183,12 +183,41 @@ footer:
     - { type: text, text: "/ {pages}" }
 ```
 
+**두 줄 머리글**: 세로(`column`) flex 안에 가로(`row`) flex를 두 개 넣습니다. 세로 묶음의 기본 `align: stretch` 덕분에 각 줄이 전체 폭을 가지므로 `justify: between`으로 양 끝에 붙습니다.
+
+```yaml
+header:
+  height_mm: 22                 # 두 줄이 들어가게 높이를 키운다 (본문 여백은 자동으로 늘어남)
+  background: "#1F4E79"
+  color: "#FFFFFF"
+  items:
+    - type: flex
+      direction: column
+      grow: 1                   # 띠 폭 전체
+      gap: 1.5
+      items:
+        - type: flex            # 1줄: 로고 + 제목 ……… 대외비
+          justify: between
+          items:
+            - type: flex
+              gap: 3
+              items:
+                - { type: image, src: assets/logo_white.png, height_mm: 7 }
+                - { type: text, text: "{{ report.title }}", bold: true, size: 11 }
+            - { type: text, text: 대외비, color: "#F2C94C", bold: true }
+        - type: flex            # 2줄: 기준일 ……… 쪽 번호
+          justify: between
+          items:
+            - { type: text, text: "{{ period.label }}", size: 7, color: "#C9D2DE" }
+            - { type: text, text: "{page} / {pages}", size: 7, color: "#C9D2DE" }
+```
+
 | 항목 | 키 |
 |---|---|
 | `text` | `text`(쪽 번호 `{page}` `{pages}` 가능), `size`(pt), `bold`, `color`, `align`(칸 안 정렬) |
 | `image` | `src`, `height_mm` |
 | `spacer` | 남는 공간 차지 (기본 `grow: 1`) |
-| `flex` | `direction`, `justify`, `align`, `gap`, `items` (중첩) |
+| `flex` | `direction`, `justify`, `align`(`start`·`center`·`end`·`stretch`, 기본 `stretch`), `gap`, `items` (중첩) |
 | 공통 | `grow`, `width`(`"40mm"`, `"30%"`, `0.3`), `when`(조건) |
 
 - 항목 크기는 기본으로 내용 크기입니다. 칸을 넓히려면 `grow`나 `width`를 주고 `align`으로 글자를 정렬합니다.

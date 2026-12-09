@@ -315,6 +315,22 @@ def _anchor_picture(
     inline.getparent().replace(inline, anchor)
 
 
+def _shrink_following_para(table) -> None:
+    nxt = table._tbl.getnext()
+    if nxt is None or nxt.tag != qn("w:p") or nxt.xpath(".//w:t"):
+        return
+    ppr = nxt.get_or_add_pPr()
+    spacing = OxmlElement("w:spacing")
+    for k, v in (("w:before", "0"), ("w:after", "0"), ("w:line", "20"), ("w:lineRule", "exact")):
+        spacing.set(qn(k), v)
+    ppr.append(spacing)
+    rpr = OxmlElement("w:rPr")
+    sz = OxmlElement("w:sz")
+    sz.set(qn("w:val"), "2")
+    rpr.append(sz)
+    ppr.append(rpr)
+
+
 def _table_indent(table, inches: float) -> None:
     tblpr = table._tbl.tblPr
     el = OxmlElement("w:tblInd")
@@ -552,6 +568,7 @@ class DocxRenderer(Renderer):
         _table_no_borders(tbl)
         _table_cell_margins(tbl, 0, 0, 0, 0)
         _fixed_widths(tbl, [w / 25.4 for w, _ in cols])
+        _shrink_following_para(tbl)  # 셀 안 표 뒤에 Word 가 붙이는 빈 문단 → 높이 거의 0
         row = tbl.rows[0]
         if height_mm:
             row.height = Mm(height_mm)
@@ -591,7 +608,9 @@ class DocxRenderer(Renderer):
                         child = RBandText(
                             **{
                                 **child.__dict__,
-                                "align": {"start": "left", "center": "center", "end": "right"}[it.align],
+                                "align": {"start": "left", "center": "center", "end": "right"}.get(
+                                    it.align, child.align
+                                ),
                             }
                         )
                     self._band_item(cell, child, width_mm, valign)
