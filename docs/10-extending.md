@@ -4,20 +4,19 @@
 
 ```
 YAML 템플릿 ─┐
-            ├─ loader.py   (include 펼치기) → schema.py (pydantic 검증)
+            ├─ loader.py   (include 펼치기, 번역 파일) → schema.py (pydantic 검증)
 JSON 데이터 ─┤
             └─ resolve.py  (페이지 선택, 표현식 평가, 숫자 포맷) → ir.py (값이 확정된 문서)
                                                                    │
-                     ┌──────────────┬──────────────┬───────────────┼──────────────┐
-                     html.py        pdf_reportlab.py docx.py        pptx.py        pdf_chrome.py
+                                      html / pdf / docx / pptx / xlsx / hwpx
 ```
 
 | 원칙 | 이유 |
 |---|---|
-| 값 계산과 포맷은 `resolve.py`에서만 한다 | 4개 포맷의 숫자가 항상 같음 |
+| 표현식과 합계는 `resolve.py`에서 계산한다 | 출력 포맷 간에 같은 값을 사용 |
 | 렌더러는 IR(`ir.py`)만 보고 그린다 | 디자인을 고쳐도 데이터 로직에 영향 없음 |
 | 색·크기는 테마에서 가져온다 | 브랜드 변경이 파일 하나로 끝남 |
-| 배치 규칙(`layout.py`)은 모든 렌더러가 공유한다 | `width`가 어디서나 같은 의미 |
+| 배치 단위는 출력 포맷에 맞춘다 | XLSX는 워크시트의 열을 공유하고, 다른 포맷은 `layout.py`의 블록 너비를 사용 |
 
 ## 새 블록 추가하기
 
@@ -65,6 +64,8 @@ def _progress(self, b: S.ProgressBlock, ctx: Ctx) -> RProgress:
 | `renderers/pdf_reportlab.py` | `_block_progress(self, b, width, toc_targets) -> list[Flowable]` |
 | `renderers/docx.py` | `_block_progress(self, b, container, width)` |
 | `renderers/pptx.py` | `_block_progress(self, b, slide, box)` + `_measure`에 높이 규칙 |
+| `renderers/xlsx.py` | `_block_progress(self, b, sheet, row) -> int` |
+| `renderers/hwpx.py` | `_block_progress(self, b, cell, width)` |
 
 **5. 테스트**: `tests/test_reportkit.py`의 `_image_template`처럼 모든 포맷으로 렌더링하는 테스트를 추가합니다.
 
@@ -73,8 +74,8 @@ def _progress(self, b: S.ProgressBlock, ctx: Ctx) -> RProgress:
 ## 새 차트 종류 추가하기
 
 1. `schema.py`의 `ChartKind`에 이름 추가
-2. `charts.py`에 그리는 함수를 만들고 `_DRAWERS`에 등록 (HTML·PDF·DOCX)
-3. `renderers/pptx.py`의 `CHART_TYPES`에 PowerPoint 차트 종류 매핑 (`XL_CHART_TYPE`)
+2. `charts.py`에 그리는 함수를 만들고 `_DRAWERS`에 등록 (HTML·PDF·DOCX·HWPX)
+3. PPTX와 XLSX 렌더러에 각 포맷의 네이티브 차트 종류를 매핑
 
 ## 새 출력 포맷 추가하기
 
@@ -93,11 +94,13 @@ class XlsxRenderer(Renderer):
         return out
 ```
 
-`renderers/__init__.py`의 `_REGISTRY`에 `"xlsx": "reportkit.renderers.xlsx:XlsxRenderer"`를 등록하면 `-f xlsx`로 쓸 수 있습니다.
+위 코드는 XLSX 렌더러 구조를 단순화한 예시입니다. 각 포맷은 `renderers/__init__.py`의 `_REGISTRY`에 등록합니다. CLI와 Python API 모두 이 레지스트리에서 렌더러를 찾습니다.
 
 ## 숫자 포맷 추가하기
 
 `formatting.py`의 `format_value`에 분기를 추가하고 `NUMERIC_KINDS`에 등록합니다. PPTX 차트에서 쓰이려면 `excel_number_format` / `chart_scale`에도 추가합니다.
+
+XLSX는 `RCell`에 담긴 원본 값과 서식으로 셀 타입을 정합니다. 새 서식을 셀에 적용하려면 `renderers/xlsx.py`의 `_typed_cell`과 `_number_format`을 확인합니다.
 
 ## 템플릿 필터 추가하기
 

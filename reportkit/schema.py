@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field
 
 Align = Literal["left", "center", "right"]
-Format = Literal["html", "pdf", "docx", "pptx"]
+Format = Literal["html", "pdf", "docx", "pptx", "xlsx", "hwpx"]
 Justify = Literal["start", "center", "end", "between", "around"]
 """flex 주축 배치 (CSS justify-content: flex-start / center / flex-end / space-between / space-around)."""
 CrossAlign = Literal["start", "center", "end", "stretch"]
@@ -349,7 +349,10 @@ class Template(_Model):
     page_setup: PageSetup = PageSetup()
     theme: str | dict[str, Any] | None = None
     formats: list[Format] | None = None
-    """이 리포트가 허용하는 출력 포맷. 생략하면 4개 전부. 목록에 없는 포맷을 요청하면 오류."""
+    """이 리포트가 허용하는 출력 포맷. 생략하면 지원하는 포맷 전부를 허용."""
+    translations: dict[str, str] = Field(
+        default_factory=dict, description="언어 코드별 번역 YAML 경로 (리포트 템플릿 기준)"
+    )
     profiles: dict[str, list[str]] = {}
     """이름 붙인 페이지 묶음. 프로필을 고르면 목록에 있는 페이지만 출력된다."""
     header: Band | str | None = None

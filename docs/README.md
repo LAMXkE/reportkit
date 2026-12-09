@@ -1,11 +1,11 @@
 # reportkit 문서
 
-YAML로 리포트를 설계하고, JSON으로 값을 한꺼번에 넣어 **HTML · PDF · DOCX · PPTX**를 만듭니다.
+YAML로 리포트를 설계하고 JSON 데이터를 넣어 **HTML · PDF · DOCX · PPTX · XLSX · HWPX**를 만듭니다.
 
 | 문서 | 내용 |
 |---|---|
 | [01. 시작하기](01-getting-started.md) | 설치, 첫 리포트, 폴더 구조, 개발 환경 (Windows / Linux) |
-| [02. 템플릿 구조](02-template.md) | `report.yaml`의 최상위 키 전체, include로 파일 나누기 |
+| [02. 템플릿 구조](02-template.md) | `report.yaml`의 최상위 키, 번역 파일, include로 파일 나누기 |
 | [03. 페이지](03-pages.md) | 페이지 on/off, 프로필, 조건, 반복 페이지, 표지, 목차 |
 | [04. 블록 레퍼런스](04-blocks.md) | 모든 블록(flex 포함)의 옵션과 예시 |
 | [05. 데이터 바인딩](05-data.md) | JSON 구조, 표현식, 필터, 숫자 포맷, strict 모드 |

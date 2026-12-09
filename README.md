@@ -1,8 +1,9 @@
 # reportkit
 
-YAML로 리포트를 설계하고, JSON으로 값을 한꺼번에 넣으면 **HTML · PDF · DOCX · PPTX**가 나옵니다.
+YAML로 리포트를 설계하고 JSON으로 데이터를 넣어 **HTML · PDF · DOCX · PPTX · XLSX · HWPX**를 생성합니다.
 
 - 페이지 단위 설계. 페이지 on/off(템플릿·프로필·실행 옵션·데이터), 조건부 페이지, 반복 페이지
+- 같은 템플릿에서 언어별 번역 YAML을 선택해 출력
 - 파일 단위 재사용: 페이지·블록 include, 변수를 넘기는 컴포넌트(`with`)
 - 출력 포맷 제한: 리포트별 허용 포맷, 페이지·블록별 출력 포맷 지정
 - 블록: 제목, 문단, KPI 카드, 표(정렬·계산 컬럼·합계), 차트 7종, 이미지, kv, 여백, 구분선
@@ -13,14 +14,20 @@ YAML로 리포트를 설계하고, JSON으로 값을 한꺼번에 넣으면 **HT
 
 ## 시작하기
 
+Python 3.12 이상이 필요합니다. 저장소 루트에서 아래 명령을 실행하면 기본 출력에 필요한 Python 라이브러리가 함께 설치됩니다.
+
 ```bash
-pip install -e ".[dev]"            # Python 3.12+
+python -m pip install -e .
 reportkit init my-report
 reportkit render my-report/report.yaml -d my-report/data.json -f all -o my-report/out
 ```
 
-Linux에서 PDF 한글을 쓰려면 `sudo apt install fonts-nanum`이 필요합니다. Windows는 맑은 고딕을 자동으로 사용합니다.
+엑셀과 한글 파일만 만들 때는 `-f xlsx -f hwpx`를 사용합니다.
+
+Linux에서 PDF에 한글 글꼴을 넣으려면 나눔 고딕 설치를 권장합니다. Windows는 설치된 맑은 고딕을 자동으로 찾습니다.
 Windows에서는 `scripts\windows_test.bat`를 더블클릭하면 설치·테스트·샘플 출력이 한 번에 실행됩니다.
+
+[설치 가이드](docs/01-getting-started.md#설치)에서 운영체제별 명령과 기본·선택 라이브러리를 확인할 수 있습니다.
 
 ```yaml
 # report.yaml
@@ -58,7 +65,7 @@ pdf_bytes = report.render_bytes(data, "pdf")        # 웹 응답용
 | | |
 |---|---|
 | [시작하기](docs/01-getting-started.md) | 설치, 첫 리포트, 에디터 자동완성 |
-| [템플릿 구조](docs/02-template.md) | 최상위 키, include |
+| [템플릿 구조](docs/02-template.md) | 최상위 키, 번역, include |
 | [페이지](docs/03-pages.md) | on/off, 프로필, 반복, 표지, 목차 |
 | [블록 레퍼런스](docs/04-blocks.md) | 모든 블록과 옵션 |
 | [데이터 바인딩](docs/05-data.md) | 표현식, 필터, 숫자 포맷 |
@@ -85,17 +92,18 @@ reportkit render examples/monthly_sales/report.yaml -d examples/monthly_sales/da
 
 ```
 YAML 템플릿 + JSON 데이터
-  → loader (include, 스키마 검증)
+  → loader (include, 스키마 검증, 번역 파일)
   → resolve (페이지 선택, 표현식, 숫자 포맷)
   → IR (값이 확정된 문서)
-  → html / pdf / docx / pptx 렌더러
+  → html / pdf / docx / pptx / xlsx / hwpx 렌더러
 ```
 
-값 계산과 포맷은 한 곳(`resolve.py`)에서만 하고, 렌더러는 그리기만 합니다. 그래서 디자인을 고쳐도 데이터 로직은 바뀌지 않고, 4개 포맷의 숫자가 항상 같습니다.
+`resolve.py`가 값을 계산하고 각 렌더러가 같은 결과를 사용합니다. XLSX는 표, KPI 카드, 키-값 블록의 숫자를 계산에 쓸 수 있는 셀로 저장합니다.
 
 ## 개발
 
 ```bash
+python -m pip install -e ".[dev]"
 pytest -q
 ruff check reportkit tests
 ```

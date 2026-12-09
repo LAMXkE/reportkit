@@ -16,6 +16,8 @@ _REGISTRY: dict[str, str] = {
     "pdf": "reportkit.renderers.pdf:PdfRenderer",
     "docx": "reportkit.renderers.docx:DocxRenderer",
     "pptx": "reportkit.renderers.pptx:PptxRenderer",
+    "xlsx": "reportkit.renderers.xlsx:XlsxRenderer",
+    "hwpx": "reportkit.renderers.hwpx:HwpxRenderer",
 }
 
 FORMATS = tuple(_REGISTRY)

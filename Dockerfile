@@ -1,4 +1,4 @@
-# Linux 서버용 예시 이미지. 브라우저 없이 4개 포맷 모두 생성 (PDF 는 ReportLab 엔진)
+# Linux 서버용 예시 이미지. 브라우저 없이 모든 포맷 생성 (PDF 는 ReportLab 엔진)
 FROM python:3.12-slim
 
 RUN apt-get update \

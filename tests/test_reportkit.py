@@ -204,7 +204,7 @@ def _image_template(tmp_path):
     }
 
 
-@pytest.mark.parametrize("fmt", ["html", "docx", "pptx"])
+@pytest.mark.parametrize("fmt", ["html", "docx", "pptx", "xlsx", "hwpx"])
 def test_all_block_types_render(tmp_path, fmt):
     path, data = _image_template(tmp_path)
     out = Report.load(path).render(data, formats=[fmt], out_dir=tmp_path / "out")[fmt]
@@ -434,6 +434,54 @@ def test_data_values_are_not_evaluated(tmp_path):
     assert text.paragraphs[0].plain == "{{ secret }}"
 
 
+def test_import_translations(tmp_path):
+    locales = tmp_path / "locales"
+    locales.mkdir()
+    (locales / "ko.yaml").write_text('summary: { title: "요약", note: "{{ secret }}" }', encoding="utf-8")
+    (locales / "en.yaml").write_text('summary: { title: "Summary" }', encoding="utf-8")
+    (tmp_path / "page.yaml").write_text(
+        'id: summary\ntitle: "{{ i18n.summary.title }}"\nblocks:\n'
+        '  - { type: text, text: "{{ i18n.summary.note | default(data.i18n.note) }}" }\n',
+        encoding="utf-8",
+    )
+    path = tmp_path / "report.yaml"
+    path.write_text(
+        'report: { lang: ko, title: "{{ i18n.summary.title }}" }\n'
+        'translations: { ko: locales/ko.yaml, en: locales/en.yaml }\n'
+        'pages:\n  - include: page.yaml\n',
+        encoding="utf-8",
+    )
+
+    report = Report.load(path)
+    data = {"secret": "private", "i18n": {"note": "Data note"}}
+    english = report.render_bytes(data, "html", lang="en", strict=True).decode("utf-8")
+    assert '<html lang="en">' in english
+    assert "Summary" in english
+    assert "Data note" in english
+
+    korean = report.build(data, strict=True)
+    assert korean.lang == "ko"
+    assert korean.title == korean.pages[0].title == "요약"
+    assert korean.pages[0].blocks[0].paragraphs[0].plain == "{{ secret }}"
+    with pytest.raises(ResolveError, match="fr.*en, ko"):
+        report.build(data, lang="fr")
+
+    (locales / "en.yaml").write_text("summary: {}", encoding="utf-8")
+    with pytest.raises(ResolveError, match=r"i18n\.summary\.title"):
+        Report.load(path).build(data, lang="en", strict=True)
+
+
+@pytest.mark.parametrize("catalog", [None, "summary: [bad]", "summary: 123"])
+def test_invalid_translation_file(tmp_path, catalog):
+    path = tmp_path / "report.yaml"
+    path.write_text("report: { title: title }\ntranslations: { ko: ko.yaml }\npages: []\n", encoding="utf-8")
+    if catalog is not None:
+        (tmp_path / "ko.yaml").write_text(catalog, encoding="utf-8")
+
+    with pytest.raises(TemplateError, match=r"ko\.yaml"):
+        Report.load(path)
+
+
 # ------------------------------------------------------------ 예제 / init / schema
 @pytest.mark.parametrize("name", ["monthly_sales", "block_catalog"])
 def test_examples_render_strict(tmp_path, name):
@@ -442,6 +490,28 @@ def test_examples_render_strict(tmp_path, name):
         folder / "data.json", formats=["html", "pptx", "docx", "pdf"], out_dir=tmp_path, strict=True
     )
     assert all(p.stat().st_size > 5000 for p in res.values())
+
+
+@pytest.mark.parametrize(
+    "args, expected",
+    [
+        ([], ["html"]),
+        (["-f", "pdf,pptx"], ["pdf", "pptx"]),
+        (["-f", "pdf", "-f", "pptx"], ["pdf", "pptx"]),
+        (["-f", "pdf,pptx", "--format", "docx,pdf"], ["pdf", "pptx", "docx"]),
+        (["-f", "xlsx", "-f", "hwpx"], ["xlsx", "hwpx"]),
+        (["-f", "all"], ["html", "pdf", "docx", "pptx", "xlsx", "hwpx"]),
+    ],
+)
+def test_cli_render_formats(tmp_path, capsys, args, expected):
+    from reportkit.cli import main
+
+    template = tmp_path / "report.yaml"
+    template.write_text("report: { title: Test }\npages: [{ id: summary }]\n", encoding="utf-8")
+    out = tmp_path / "out"
+    assert main(["render", str(template), "-o", str(out), *args]) == 0
+    assert {path.suffix for path in out.iterdir()} == {f".{fmt}" for fmt in expected}
+    assert [line.split()[0] for line in capsys.readouterr().out.splitlines()] == expected
 
 
 def test_init_and_schema(tmp_path):

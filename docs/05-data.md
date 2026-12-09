@@ -39,6 +39,7 @@
 |---|---|
 | 데이터 최상위 키 | `company`, `monthly`, ... |
 | `data` | 데이터 전체 (키 이름이 겹칠 때 `data.company`) |
+| `i18n` | `translations`를 등록했을 때 선택한 언어의 문구. 예를 들어 `i18n.summary.title` [번역 파일 설정](02-template.md#translations) |
 | `report` | `report.title`, `report.subtitle`, `report.author`, `report.date`, `report.id` (평가된 값) |
 | 반복 변수 | `repeat`의 `as` 이름 (예: `region`, `p`) |
 | `with` 변수 | 페이지·블록·컴포넌트의 `with`에 적은 이름 |

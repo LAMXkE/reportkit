@@ -35,6 +35,7 @@ from .ir import (
     TocEntry,
     Paragraph,
     RBlock,
+    RCell,
     RChart,
     RDivider,
     RHeading,
@@ -47,8 +48,10 @@ from .ir import (
     RTable,
     RText,
     Run,
+    walk_blocks,
 )
 from .layout import parse_size
+from .loader import TranslationCatalog
 from .theme import Theme
 
 
@@ -169,14 +172,6 @@ def _legacy_band_items(left, center, right, logo, logo_pos, logo_h, color, size)
     ]
 
 
-def _walk(blocks: list[RBlock]):
-    """flex 안까지 포함해 블록을 문서 순서대로."""
-    for b in blocks:
-        yield b
-        if isinstance(b, RFlex):
-            yield from _walk(b.items)
-
-
 # --------------------------------------------------------------- 리졸버
 class Resolver:
     def __init__(self, tpl: S.Template, base_dir: Path, theme: Theme, strict: bool = False):
@@ -210,6 +205,8 @@ class Resolver:
         profile: str | None = None,
         pages: dict[str, Any] | None = None,
         fmt: str | None = None,
+        lang: str | None = None,
+        translations: TranslationCatalog | None = None,
     ) -> Document:
         """fmt 를 주면 그 포맷용 문서를 만든다 (formats 로 제한된 페이지/블록 반영)."""
         self.fmt = fmt
@@ -219,6 +216,8 @@ class Resolver:
         overrides = {**(ctrl.get("pages") or {}), **(pages or {})}
 
         ctx: Ctx = {**data, "data": data, "format": fmt}
+        if translations is not None:
+            ctx["i18n"] = translations
         meta = self.tpl.report
         t = lambda s: self._safe(lambda: self.ev.text(s, ctx), "report")  # noqa: E731
         report_info = {
@@ -254,7 +253,7 @@ class Resolver:
             subtitle=report_info["subtitle"],
             author=report_info["author"],
             date=report_info["date"],
-            lang=meta.lang,
+            lang=meta.lang if lang is None else lang,
             header=header,
             footer=footer,
             setup=self.tpl.page_setup,
@@ -328,8 +327,8 @@ class Resolver:
         return RPage(
             id=pid,
             source_id=page.id,
-            title=self.ev.text(page.title, ctx),
-            subtitle=self.ev.text(page.subtitle, ctx),
+            title=self._safe(lambda: self.ev.text(page.title, ctx), f"page '{pid}' title"),
+            subtitle=self._safe(lambda: self.ev.text(page.subtitle, ctx), f"page '{pid}' subtitle"),
             layout=page.layout,
             blocks=blocks,
             show_header=page.header,
@@ -375,7 +374,7 @@ class Resolver:
                 continue
             entries.append(TocEntry(1, p.title, p.id, p.id))
             if depth >= 2:
-                for j, b in enumerate(_walk(p.blocks)):
+                for j, b in enumerate(walk_blocks(p.blocks)):
                     if isinstance(b, RHeading) and b.level <= 2:
                         b.anchor = f"{p.id}--h{j}"
                         entries.append(TocEntry(2, b.text, b.anchor, p.id))
@@ -457,6 +456,7 @@ class Resolver:
             font_size=font_size,
             border=spec.border and not filled,
             show_on_cover=spec.show_on_cover,
+            uses_items=spec.items is not None,
         )
 
     def _band_items(self, specs: list[Any], ctx: Ctx, where: str, color: str, size: float) -> list[RBandItem]:
@@ -581,6 +581,8 @@ class Resolver:
                     delta_label=m.delta_label,
                     sentiment=sentiment,
                     note=None if m.note is None else str(m.note),
+                    value_cell=RCell(m.value, m.format),
+                    delta_cell=RCell(m.delta, m.delta_format),
                 )
             )
         return RMetrics(items=items, columns=b.columns or min(max(len(items), 1), 4))
@@ -626,14 +628,17 @@ class Resolver:
                 )
 
         total = None
+        total_cells = None
         if b.total:
             total = []
+            total_cells = [None] * len(cols)
             for j, c in enumerate(cols):
                 if j == 0:
                     total.append(self.ev.text(b.total.label, ctx) or "")
                 elif c.field and c.field in b.total.sum:
                     s = sum(to_number(rr[j]) or 0 for rr in raw)
                     total.append(format_value(s, fmts[j]))
+                    total_cells[j] = RCell(s, fmts[j])
                 else:
                     total.append("")
 
@@ -646,6 +651,8 @@ class Resolver:
             col_widths=widths if all(w for w in widths) else None,
             total=total,
             striped=b.striped,
+            cells=[[RCell(v, fmt) for v, fmt in zip(rr, fmts)] for rr in raw],
+            total_cells=total_cells,
         )
 
     def _chart(self, b: S.ChartBlock, ctx: Ctx) -> RChart:
@@ -696,10 +703,12 @@ class Resolver:
         )
 
     def _kv(self, b: S.KVBlock, ctx: Ctx) -> RKV:
-        items = [
-            (str(it.label), format_value(it.value, it.format)) for it in self._items(b.items, ctx, S.KVItem)
-        ]
-        return RKV(items=items, columns=b.columns)
+        items = self._items(b.items, ctx, S.KVItem)
+        return RKV(
+            items=[(str(it.label), format_value(it.value, it.format)) for it in items],
+            columns=b.columns,
+            value_cells=[RCell(it.value, it.format) for it in items],
+        )
 
     def _spacer(self, b: S.SpacerBlock, ctx: Ctx) -> RSpacer:
         return RSpacer(size=b.size)

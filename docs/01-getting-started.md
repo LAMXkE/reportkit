@@ -2,20 +2,20 @@
 
 ## 설치
 
-Python 3.12 이상이 필요합니다.
+Python 3.12 이상이 필요합니다. 설치 명령은 `pyproject.toml`이 있는 저장소 루트에서 실행합니다. 기본 설치로 HTML, PDF(ReportLab), DOCX, PPTX, XLSX, HWPX를 생성할 수 있습니다.
 
 ### Windows
 
 ```powershell
 cd reportkit                     # 저장소를 받은 폴더
 py -3.12 -m venv .venv
-.venv\Scripts\activate
-pip install -e ".[dev]"
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
 ```
 
 `scripts\windows_test.bat`를 더블클릭하면 가상환경 생성, 설치, 테스트, 샘플 출력까지 한 번에 실행되고 결과가 `test_log.txt`에 남습니다.
 
-Windows에서는 PDF 한글 글꼴로 `맑은 고딕`(C:\Windows\Fonts\malgun.ttf)을 자동으로 사용하므로 추가 설치가 필요 없습니다.
+Windows에서는 `맑은 고딕`(`C:\Windows\Fonts\malgun.ttf`)이 설치되어 있으면 ReportLab이 자동으로 찾습니다.
 
 콘솔에서 한글이 깨지면 다음을 실행합니다.
 
@@ -27,20 +27,41 @@ chcp 65001
 ### Linux (서버)
 
 ```bash
-sudo apt install fonts-nanum          # PDF 한글 글꼴 (RHEL 계열: dnf install google-nanum-fonts)
-python3.12 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-pytest -q
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
 ```
+
+한글 PDF에 글꼴을 포함하려면 나눔 고딕을 설치하세요. Debian/Ubuntu에서는 `sudo apt install fonts-nanum`, RHEL 계열에서는 `sudo dnf install google-nanum-fonts`를 사용합니다. `fontconfig`의 `fc-list`가 있으면 ReportLab에서 기본 경로 외에 설치된 한글 TTF도 검색합니다.
 
 Docker로 배포할 때는 저장소의 `Dockerfile`을 참고하세요. 나눔 글꼴이 포함되어 있습니다.
 
-### 선택 기능
+### 기본 Python 라이브러리
+
+아래는 `pyproject.toml`에 선언된 직접 의존성입니다. `python -m pip install -e .`로 모두 설치됩니다.
+
+| 라이브러리 | 최소 버전 | 용도 |
+|---|---|---|
+| `PyYAML` | 6 | YAML 템플릿과 테마 읽기 |
+| `Jinja2` | 3.1 | 템플릿 표현식 처리와 HTML 생성 |
+| `Pydantic` | 2.5 | 템플릿 검증과 JSON Schema 생성 |
+| `Matplotlib` | 3.7 | 차트 이미지 렌더링 |
+| `Pillow` | 10 | 이미지 처리 |
+| `python-docx` | 1.1 | DOCX 생성 |
+| `python-pptx` | 1.0 | PPTX 생성 |
+| `XlsxWriter` | 3.2.9 | XLSX 생성 |
+| `python-hwpx` | 7.3.1 (7.x) | HWPX 생성 |
+| `ReportLab` | 4.0 | 기본 PDF 생성 |
+
+### 선택 설치
 
 | 설치 | 용도 |
 |---|---|
-| `pip install -e ".[chrome]"` + `playwright install chromium` | Chrome으로 인쇄하는 PDF 엔진 (HTML과 똑같은 모양). 기본 엔진은 필요 없음 |
-| `pip install -e ".[dev]"` | pytest, pypdf, ruff (개발·테스트) |
+| `python -m pip install -e ".[chrome]"` | `Playwright`를 설치해 `--pdf-engine chrome`으로 PDF 생성 |
+| `python -m pip install -e ".[dev]"` | 개발·테스트용 `pytest`, `pypdf`, `ruff`, `jsonschema`, `Playwright`, `openpyxl` 설치 |
+| `python -m pip install fastapi uvicorn` | 기본 설치 후 [FastAPI 서버 예제](08-cli-api.md#웹-서버에-붙이기) 실행 |
+
+Chrome PDF 엔진을 쓰려면 Playwright 설치 후 `python -m playwright install chromium`을 실행하세요. 지원되는 Linux 환경에서 브라우저에 필요한 시스템 패키지도 함께 설치하려면 `python -m playwright install --with-deps chromium`을 사용합니다. 기존 Chrome 또는 Chromium을 사용하려면 `REPORTKIT_CHROME`에 실행 파일 경로를 지정할 수 있습니다.
 
 ## 첫 리포트
 
@@ -49,7 +70,7 @@ reportkit init my-report
 reportkit render my-report/report.yaml -d my-report/data.json -f all -o my-report/out
 ```
 
-`my-report/out`에 `my-report.html / .pdf / .docx / .pptx`가 생깁니다.
+`my-report/out`에 HTML, PDF, DOCX, PPTX, XLSX, HWPX 파일이 생깁니다.
 
 ```
 my-report/
@@ -103,4 +124,4 @@ reportkit schema -o schemas
 2. **페이지 나누기**: 페이지마다 `pages/xxx.yaml`을 만들고 `report.yaml`에서 순서를 정합니다.
 3. **블록 배치**: `width: 1/2`처럼 너비를 주면 한 줄에 나란히 놓입니다.
 4. **확인**: `reportkit pages report.yaml -d data.json`으로 어떤 페이지가 나오는지 보고, `-f html`로 빠르게 확인한 뒤 마지막에 `-f all`을 실행합니다.
-5. **검증**: `--strict`를 붙이면 데이터에 없는 값을 참조할 때 오류가 납니다. 템플릿 오타를 잡는 데 좋습니다.
+5. **검증**: `--strict`를 붙이면 데이터에 없는 값이나 선택한 언어에 없는 번역 키를 참조할 때 오류가 납니다.

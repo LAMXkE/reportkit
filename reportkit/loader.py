@@ -20,12 +20,18 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pydantic import TypeAdapter, ValidationError
 
 from .schema import Template
 
 
 class TemplateError(ValueError):
     pass
+
+
+type TranslationCatalog = dict[str, str | TranslationCatalog]
+
+_TRANSLATION_CATALOG = TypeAdapter(TranslationCatalog)
 
 
 def _read_yaml(path: Path) -> Any:
@@ -50,6 +56,22 @@ def _load_include(ref: str, base_dir: Path, stack: tuple[Path, ...]) -> tuple[An
     if path in stack:
         raise TemplateError(f"include 순환 참조: {' -> '.join(map(str, stack + (path,)))}")
     return _expand(_read_yaml(path), path.parent, stack + (path,)), path
+
+
+def load_translations(tpl: Template, base_dir: Path) -> dict[str, TranslationCatalog]:
+    if not tpl.translations:
+        return {}
+    if tpl.report.lang not in tpl.translations:
+        raise TemplateError(f"기본 언어 '{tpl.report.lang}'가 translations에 없습니다")
+
+    catalogs = {}
+    for lang, filename in tpl.translations.items():
+        path = (base_dir / filename).resolve()
+        try:
+            catalogs[lang] = _TRANSLATION_CATALOG.validate_python(_read_yaml(path), strict=True)
+        except (TemplateError, ValidationError, OSError, UnicodeError) as e:
+            raise TemplateError(f"번역 파일 오류 ({lang}, {path}): {e}") from e
+    return catalogs
 
 
 def _expand(node: Any, base_dir: Path, stack: tuple[Path, ...]) -> Any:

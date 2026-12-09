@@ -138,7 +138,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -412,7 +414,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -526,7 +530,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -730,7 +736,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -855,7 +863,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -1014,7 +1024,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -1136,7 +1148,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -1322,7 +1336,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -1440,7 +1456,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -1662,7 +1680,9 @@
                   "html",
                   "pdf",
                   "docx",
-                  "pptx"
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
                 ],
                 "type": "string"
               },
@@ -1832,7 +1852,9 @@
               "html",
               "pdf",
               "docx",
-              "pptx"
+              "pptx",
+              "xlsx",
+              "hwpx"
             ],
             "type": "string"
           },

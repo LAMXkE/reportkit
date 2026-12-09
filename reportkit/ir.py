@@ -1,11 +1,12 @@
 """중간 표현(IR): 값이 모두 채워지고 포맷까지 끝난 문서.
 
 렌더러는 이 구조만 보고 그린다. 표현식 평가나 숫자 포맷은 렌더러에서 하지 않는다.
-그래서 포맷이 4개여도 '어떤 값이 어떻게 보이는가'는 한 곳(resolve.py)에서만 정해진다.
+표시 문자열과 셀의 원본 값은 resolve.py에서 준비한다.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
@@ -45,6 +46,14 @@ class RFlex(RBlock):
         return 0.0 if child.basis is not None else 1.0
 
 
+def walk_blocks(blocks: list[RBlock]) -> Iterator[RBlock]:
+    """flex 안까지 포함해 블록을 문서 순서대로 순회한다."""
+    for block in blocks:
+        yield block
+        if isinstance(block, RFlex):
+            yield from walk_blocks(block.items)
+
+
 @dataclass
 class RHeading(RBlock):
     kind: ClassVar[str] = "heading"
@@ -79,6 +88,14 @@ class RText(RBlock):
     tone: str = "normal"
 
 
+@dataclass(frozen=True)
+class RCell:
+    """Source value and display format for renderers that support typed cells."""
+
+    value: Any
+    format: str | None = None
+
+
 @dataclass
 class RMetric:
     label: str
@@ -88,6 +105,8 @@ class RMetric:
     sentiment: int = 0
     """+1 좋음, -1 나쁨, 0 중립 (색상 결정용)."""
     note: str | None = None
+    value_cell: RCell | None = None
+    delta_cell: RCell | None = None
 
 
 @dataclass
@@ -107,6 +126,8 @@ class RTable(RBlock):
     col_widths: list[float] | None = None
     total: list[str] | None = None
     striped: bool = True
+    cells: list[list[RCell]] = field(default_factory=list)
+    total_cells: list[RCell | None] | None = None
 
 
 @dataclass
@@ -158,6 +179,7 @@ class RKV(RBlock):
     kind: ClassVar[str] = "kv"
     items: list[tuple[str, str]] = field(default_factory=list)
     columns: int = 2
+    value_cells: list[RCell] = field(default_factory=list)
 
 
 @dataclass
@@ -246,6 +268,7 @@ class RBand:
     font_size: float = 8
     border: bool = True
     show_on_cover: bool = False
+    uses_items: bool = False
 
     @property
     def filled(self) -> bool:

@@ -25,6 +25,8 @@ MIME = {
     "html": "text/html; charset=utf-8",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "hwpx": "application/hwp+zip",
 }
 
 app = FastAPI(title="reportkit server")
@@ -43,7 +45,7 @@ def get_report(name: str) -> Report:
 def render(
     name: str,
     data: dict,
-    fmt: str = Query("pdf", pattern="^(pdf|html|docx|pptx)$"),
+    fmt: str = Query("pdf", pattern="^(" + "|".join(MIME) + ")$"),
     profile: str | None = None,
     off: list[str] = Query(default=[]),
 ):

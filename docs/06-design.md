@@ -44,7 +44,7 @@ theme: themes/brand.yaml
 | `colors.negative` | `#C0392B` | 나쁜 증감 |
 | `colors.palette` | 6색 | 차트 시리즈/파이 조각 색 (순서대로, 모자라면 반복) |
 | `fonts.body` | Pretendard, Malgun Gothic, Apple SD Gothic Neo, Noto Sans CJK KR | HTML·차트 글꼴 우선순위 |
-| `fonts.office` | `맑은 고딕` | DOCX·PPTX에 지정하는 글꼴 이름 |
+| `fonts.office` | `맑은 고딕` | DOCX·PPTX·XLSX·HWPX에 지정하는 글꼴 이름 |
 | `fonts.pdf_regular` / `pdf_bold` | (자동) | PDF에 넣을 TTF 파일 경로 ([07](07-output.md#한글-글꼴)) |
 | `sizes.small/body/large` | 8.5 / 10 / 12 | pt |
 | `sizes.h1/h2/h3` | 18 / 13.5 / 11.5 | 페이지 제목 / heading |
@@ -299,6 +299,6 @@ background: false                       # 이 페이지는 배경 없음
 | PDF 모양 | `reportkit/renderers/pdf_reportlab.py` (`_styles`, `_block_*`) |
 | Word 모양 | `reportkit/renderers/docx.py` |
 | PPT 모양·배치 | `reportkit/renderers/pptx.py` (`_measure`, `_place`, `_block_*`) |
-| 차트 모양 (HTML/PDF/DOCX) | `reportkit/charts.py` |
+| 차트 모양 (HTML/PDF/DOCX/HWPX) | `reportkit/charts.py` |
 
 색·크기는 테마에서 오므로 위 파일들에는 색 값을 직접 적지 않는 것이 원칙입니다.

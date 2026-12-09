@@ -20,7 +20,7 @@
 | Styles / Templates (`.jrtx`) | 테마 (`themes/*.yaml`, `extends`) |
 | Book / Part | 프로필 (`profiles`) |
 | `$V{PAGE_NUMBER}` | `{page}` / `{pages}` |
-| Exporters (PDF, DOCX, PPTX, HTML) | `-f pdf,docx,pptx,html` |
+| Exporters | `-f all`로 HTML, PDF, DOCX, PPTX, XLSX, HWPX 출력 |
 | SQL 쿼리 (`queryString`) | **없음** → 데이터는 호출하는 쪽에서 JSON으로 만들어 넘김 |
 
 **옮기는 순서**

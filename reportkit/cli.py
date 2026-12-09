@@ -42,18 +42,20 @@ def main(argv: list[str] | None = None) -> int:
     def common(p: argparse.ArgumentParser) -> None:
         p.add_argument("template", help="리포트 템플릿 YAML")
         p.add_argument("-d", "--data", help="데이터 JSON 파일 ('-' 이면 표준입력)")
+        p.add_argument("--lang", help="번역 언어 코드 (기본 report.lang)")
         p.add_argument("--profile", help="템플릿에 정의된 페이지 프로필")
         p.add_argument("--on", action="append", metavar="PAGE_ID", help="페이지 강제 출력 (여러 번 가능)")
         p.add_argument("--off", action="append", metavar="PAGE_ID", help="페이지 제외 (여러 번 가능)")
         p.add_argument("--theme", help="테마 이름 또는 YAML 경로 (템플릿 설정 무시)")
-        p.add_argument("--strict", action="store_true", help="데이터에 없는 값을 참조하면 오류")
+        p.add_argument("--strict", action="store_true", help="없는 데이터나 번역 키를 참조하면 오류")
 
     r = sub.add_parser("render", help="리포트 생성")
     common(r)
     r.add_argument(
         "-f",
         "--format",
-        help=f"쉼표로 구분 ({','.join(FORMATS)}) 또는 all(템플릿이 허용하는 전부). "
+        action="append",
+        help=f"쉼표로 구분하거나 반복 지정 ({','.join(FORMATS)}, all). "
         "생략하면 템플릿 formats, 그것도 없으면 html",
     )
     r.add_argument("-o", "--out", default="out", help="출력 폴더")
@@ -91,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
 
         rep = Report.load(args.template, theme=args.theme)
         data = _load_data(args.data)
-        kw = dict(profile=args.profile, pages=_page_overrides(args), strict=args.strict)
+        kw = dict(lang=args.lang, profile=args.profile, pages=_page_overrides(args), strict=args.strict)
 
         if args.cmd == "pages":
             doc = rep.build(data, fmt=args.format, **kw)
@@ -104,12 +106,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  경고: {w}", file=sys.stderr)
             return 0
 
-        if args.format is None:
-            formats = None  # 템플릿 formats, 없으면 html
-        elif args.format == "all":
-            formats = list(rep.allowed_formats)
-        else:
-            formats = [f.strip() for f in args.format.split(",") if f.strip()]
+        requested = []
+        for group in args.format or []:
+            for fmt in group.lower().split(","):
+                fmt = fmt.strip()
+                if fmt == "all":
+                    requested.extend(rep.allowed_formats)
+                elif fmt:
+                    requested.append(fmt)
+        formats = requested if args.format is not None else None
         opts = {"pdf_engine": args.pdf_engine} if args.pdf_engine else None
         results = rep.render(data, formats=formats, out_dir=args.out, name=args.name, options=opts, **kw)
         for fmt, path in results.items():

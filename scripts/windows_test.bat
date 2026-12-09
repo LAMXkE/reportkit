@@ -1,5 +1,5 @@
 @echo off
-rem reportkit Windows 테스트: 가상환경 생성 -> 설치 -> pytest -> 샘플 4개 포맷 출력
+rem reportkit Windows 테스트: 가상환경 생성 -> 설치 -> pytest -> 샘플 전체 포맷 출력
 rem 결과는 test_log.txt 에 저장된다. 프로젝트 폴더 어디서 실행해도 된다.
 chcp 65001 >nul
 setlocal

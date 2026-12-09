@@ -7,6 +7,7 @@ report:          # 필수. 리포트 메타 정보
 formats:         # 허용하는 출력 포맷
 page_setup:      # 용지·여백·슬라이드 크기
 theme:           # 색·글꼴·크기
+translations:    # 언어 코드별 번역 YAML 파일
 header:          # 머리글
 footer:          # 바닥글
 background:      # 문서 전체 배경
@@ -23,10 +24,10 @@ pages:           # 필수. 페이지 목록 (순서대로 출력)
 | `subtitle` | | 표지에서 제목 아래 |
 | `author` | | 표지 하단, 파일 속성 |
 | `date` | | 표지 하단 |
-| `lang` | `ko` | HTML `lang` 속성 |
+| `lang` | `ko` | 기본 언어. HTML `lang` 속성에도 사용 |
 | `logo` | | 표지 로고 (경로 / data URI / base64). 없으면 머리글 로고를 씀 |
 
-모든 값에 `{{ }}` 표현식을 쓸 수 있고, 페이지 안에서는 `report.title`처럼 참조할 수 있습니다.
+제목, 부제, 작성자, 날짜, 로고에 `{{ }}` 표현식을 쓸 수 있습니다. 페이지 안에서는 `report.title`처럼 평가된 값을 참조할 수 있습니다.
 
 ```yaml
 report:
@@ -57,7 +58,7 @@ formats: [pdf, docx]      # 이 리포트는 PDF·Word 로만 낸다
 | `margin_mm` | `18` | 상하좌우 여백(mm). 머리글/바닥글 띠가 더 높으면 위·아래 여백이 자동으로 늘어남 |
 | `slide` | `16:9` | PPTX 슬라이드 크기: `16:9`, `4:3`, `paper`(용지와 같은 크기, 예: A4 세로) |
 
-HTML·PDF·DOCX는 용지 크기를 따르고, PPTX는 `slide`를 따릅니다. 같은 페이지 정의를 PPTX 렌더러가 슬라이드 크기에 맞게 자동으로 다시 배치합니다. 자세한 내용은 [07. 출력 포맷](07-output.md)에 있습니다.
+HTML·PDF·DOCX·HWPX는 용지 크기를 따릅니다. XLSX는 인쇄 설정에 용지 크기를 적용하고, PPTX는 `slide`에 맞춰 페이지 내용을 다시 배치합니다. 자세한 내용은 [07. 출력 포맷](07-output.md)에 있습니다.
 
 ## theme
 
@@ -69,6 +70,43 @@ theme: { extends: default, colors: { primary: "#0B5394" } }   # 일부만 바꾸
 ```
 
 전체 키는 [06. 디자인](06-design.md#테마)에 있습니다.
+
+## translations
+
+같은 리포트를 여러 언어로 만들 때 `translations`에 언어 코드별 YAML 경로를 등록합니다. 경로는 `report.yaml`이 있는 폴더를 기준으로 합니다. 기본 언어인 `report.lang`도 목록에 등록합니다.
+
+```yaml
+# report.yaml
+report:
+  title: "{{ i18n.summary.title }}"
+  lang: ko
+translations:
+  ko: locales/ko.yaml
+  en: locales/en.yaml
+pages:
+  - id: summary
+    title: "{{ i18n.summary.title }}"
+```
+
+```yaml
+# locales/ko.yaml
+summary:
+  title: 월간 요약
+```
+
+```yaml
+# locales/en.yaml
+summary:
+  title: Monthly Summary
+```
+
+```bash
+reportkit render report.yaml --lang en --strict
+```
+
+번역 파일은 키와 문구를 연결한 매핑이며, 위 예시처럼 키를 중첩할 수 있습니다. `yes`나 `123`처럼 YAML이 문자열 외의 타입으로 읽는 문구는 따옴표로 감쌉니다. 리포트 제목, 머리글, 본문, 표의 열 이름 등 표현식을 지원하는 필드에서 `i18n`으로 참조합니다. 문구에 데이터가 필요하면 템플릿에서 `"{{ i18n.summary.title }} · {{ period.label }}"`처럼 조합합니다.
+
+`--lang`을 생략하면 `report.lang`을 사용합니다. `validate`는 등록한 번역 파일을 모두 읽어 경로와 값의 타입을 검사합니다. 선택한 언어에서 누락된 키는 `render --strict` 또는 `pages --strict`로 확인할 수 있습니다. 번역을 등록한 템플릿에서 데이터에 같은 이름의 키가 있으면 `data.i18n`으로 참조할 수 있습니다.
 
 ## header / footer / background
 

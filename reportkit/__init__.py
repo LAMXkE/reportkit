@@ -1,4 +1,4 @@
-"""reportkit: YAML 템플릿 + JSON 데이터로 HTML/PDF/DOCX/PPTX 리포트를 만든다.
+"""reportkit: YAML 템플릿 + JSON 데이터로 HTML/PDF/DOCX/PPTX/XLSX/HWPX 리포트를 만든다.
 
 from reportkit import Report
 
@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from .ir import Document
-from .loader import TemplateError, load_template
+from .loader import TemplateError, TranslationCatalog, load_template, load_translations
 from .renderers import FORMATS, get_renderer
 from .resolve import ResolveError, Resolver
 from .schema import Template
@@ -32,6 +33,10 @@ class Report:
     base_dir: Path
     theme: Theme
     last_warnings: list[str] | None = None
+    _translations: dict[str, TranslationCatalog] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        self._translations = load_translations(self.template, self.base_dir)
 
     @classmethod
     def load(cls, path: str | Path, *, theme: str | dict[str, Any] | None = None) -> Report:
@@ -43,6 +48,7 @@ class Report:
         self,
         data: dict[str, Any] | str | Path | None,
         *,
+        lang: str | None = None,
         profile: str | None = None,
         pages: dict[str, Any] | None = None,
         strict: bool = False,
@@ -54,10 +60,20 @@ class Report:
         """
         if fmt is not None:
             self.check_format(fmt)
+        default_lang = self.template.report.lang
+        lang = default_lang if lang is None else lang
+        available = sorted(self._translations) or [default_lang]
+        if lang not in available:
+            raise ResolveError(f"없는 언어: {lang!r} (있는 언어: {', '.join(available)})")
         if isinstance(data, (str, Path)):
             data = json.loads(Path(data).read_text(encoding="utf-8"))
         return Resolver(self.template, self.base_dir, self.theme, strict).resolve(
-            data, profile=profile, pages=pages, fmt=fmt
+            data,
+            profile=profile,
+            pages=pages,
+            fmt=fmt,
+            lang=lang,
+            translations=deepcopy(self._translations.get(lang)),
         )
 
     @property
@@ -80,6 +96,7 @@ class Report:
         formats: Iterable[str] | None = None,
         out_dir: str | Path = "out",
         name: str | None = None,
+        lang: str | None = None,
         profile: str | None = None,
         pages: dict[str, Any] | None = None,
         strict: bool = False,
@@ -100,7 +117,7 @@ class Report:
         warnings: list[str] = []
         for fmt in formats:
             # 포맷마다 문서를 따로 만든다: 포맷 전용 페이지/블록, 목차, {{ format }} 이 반영되도록
-            doc = self.build(data, profile=profile, pages=pages, strict=strict, fmt=fmt)
+            doc = self.build(data, lang=lang, profile=profile, pages=pages, strict=strict, fmt=fmt)
             r = get_renderer(fmt, **(options or {}))
             results[fmt] = r.render(doc, out_dir / f"{name or doc.id}.{r.extension}")
             warnings += [w for w in doc.warnings if w not in warnings]
@@ -112,6 +129,7 @@ class Report:
         data: dict[str, Any] | str | Path | None,
         fmt: str,
         *,
+        lang: str | None = None,
         profile: str | None = None,
         pages: dict[str, Any] | None = None,
         strict: bool = False,
@@ -122,7 +140,14 @@ class Report:
 
         with tempfile.TemporaryDirectory(prefix="reportkit-") as tmp:
             out = self.render(
-                data, formats=[fmt], out_dir=tmp, profile=profile, pages=pages, strict=strict, options=options
+                data,
+                formats=[fmt],
+                out_dir=tmp,
+                lang=lang,
+                profile=profile,
+                pages=pages,
+                strict=strict,
+                options=options,
             )[fmt]
             return out.read_bytes()
 

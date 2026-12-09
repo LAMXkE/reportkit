@@ -107,6 +107,7 @@ class PptxRenderer(Renderer):
     def render(self, doc: Document, out: Path) -> Path:
         self.doc = doc
         self.theme: Theme = doc.theme
+        self.continued = "continued" if doc.lang.lower().split("-", 1)[0] == "en" else "계속"
         self.prs = Presentation()
         if doc.setup.slide == "paper":
             self.sw, self.sh = (x / 25.4 for x in doc.paper_mm)
@@ -129,7 +130,7 @@ class PptxRenderer(Renderer):
                 slides.append((page, page.title, [], True))
                 continue
             for i, chunk in enumerate(self._paginate(page)):
-                title = page.title if i == 0 else f"{page.title or ''} (계속)"
+                title = page.title if i == 0 else f"{page.title or ''} ({self.continued})"
                 slides.append((page, title, chunk, False))
 
         total = len(slides)
@@ -236,7 +237,7 @@ class PptxRenderer(Renderer):
                         b,
                         rows=rows,
                         total=b.total if last else None,
-                        title=b.title if i == 0 else (f"{b.title} (계속)" if b.title else None),
+                        title=b.title if i == 0 else (f"{b.title} ({self.continued})" if b.title else None),
                     )
                 )
         return out
