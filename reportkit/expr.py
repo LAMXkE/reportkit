@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from jinja2 import ChainableUndefined, StrictUndefined
+from jinja2 import ChainableUndefined, StrictUndefined, Undefined
 from jinja2.sandbox import SandboxedEnvironment
 
 from .formatting import format_value, to_number
@@ -81,12 +81,14 @@ class Evaluator:
         fn = self._expr_cache.get(code)
         try:
             if fn is None:
-                fn = self.env.compile_expression(code.strip(), undefined_to_none=True)
+                fn = self.env.compile_expression(code.strip(), undefined_to_none=False)
                 self._expr_cache[code] = fn
             result = fn(**ctx)
         except Exception as e:  # noqa: BLE001 - 사용자에게 위치와 함께 보여주기 위해 감싼다
             raise ExpressionError(f"표현식 오류 '{code.strip()}': {e}") from e
-        if isinstance(result, ChainableUndefined):
+        if isinstance(result, Undefined):
+            if self.strict:
+                raise ExpressionError(f"'{code.strip()}' 값이 데이터에 없습니다")
             return None
         return result
 

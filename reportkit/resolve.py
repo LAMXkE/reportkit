@@ -381,10 +381,13 @@ class Resolver:
 
     def _items(self, source: Any, ctx: Ctx, model: type) -> list[Any]:
         """metrics/kv 처럼 '항목 리스트'를 받는 필드: 표현식이든 YAML 리스트든 지원."""
-        raw = self.ev.expr(source, ctx) if isinstance(source, str) else source
+        from_data = isinstance(source, str)
+        raw = self.ev.expr(source, ctx) if from_data else source
         out = []
         for it in raw or []:
-            if isinstance(it, dict):
+            # 템플릿(YAML)에 적은 항목만 표현식을 평가한다. 데이터에서 온 값은 그대로 쓴다
+            # (데이터 안의 "{{ }}" 가 실행되지 않도록).
+            if isinstance(it, dict) and not from_data:
                 it = {k: (self.ev.value(v, ctx) if k != "format" else v) for k, v in it.items()}
             out.append(model.model_validate(it))
         return out

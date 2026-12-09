@@ -78,5 +78,24 @@ class Report:
         self.last_warnings = doc.warnings
         return results
 
+    def render_bytes(
+        self,
+        data: dict[str, Any] | str | Path | None,
+        fmt: str,
+        *,
+        profile: str | None = None,
+        pages: dict[str, Any] | None = None,
+        strict: bool = False,
+        options: dict[str, Any] | None = None,
+    ) -> bytes:
+        """파일을 남기지 않고 결과를 bytes 로 돌려준다 (웹 서버 응답용)."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="reportkit-") as tmp:
+            out = self.render(
+                data, formats=[fmt], out_dir=tmp, profile=profile, pages=pages, strict=strict, options=options
+            )[fmt]
+            return out.read_bytes()
+
     def page_ids(self) -> list[str]:
         return [p.id for p in self.template.pages]

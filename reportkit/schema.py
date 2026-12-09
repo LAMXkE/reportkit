@@ -243,7 +243,8 @@ class PageSetup(_Model):
     size: Literal["A4", "A3", "Letter"] = "A4"
     orientation: Literal["portrait", "landscape"] = "portrait"
     margin_mm: float = 18
-    slide: Literal["16:9", "4:3"] = "16:9"
+    slide: Literal["16:9", "4:3", "paper"] = "16:9"
+    """PPTX 슬라이드 크기. paper 면 size/orientation 과 같은 용지 크기(예: A4 세로) 슬라이드."""
 
 
 class ReportMeta(_Model):

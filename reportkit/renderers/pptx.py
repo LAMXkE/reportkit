@@ -106,7 +106,10 @@ class PptxRenderer(Renderer):
         self.doc = doc
         self.theme: Theme = doc.theme
         self.prs = Presentation()
-        self.sw, self.sh = SLIDE_SIZES[doc.setup.slide]
+        if doc.setup.slide == "paper":
+            self.sw, self.sh = (x / 25.4 for x in doc.paper_mm)
+        else:
+            self.sw, self.sh = SLIDE_SIZES[doc.setup.slide]
         self.prs.slide_width, self.prs.slide_height = Inches(self.sw), Inches(self.sh)
         self.blank = self.prs.slide_layouts[6]
         self.content_w = self.sw - 2 * PAD_X
