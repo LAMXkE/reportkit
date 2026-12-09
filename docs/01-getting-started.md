@@ -7,7 +7,7 @@ Python 3.12 이상이 필요합니다.
 ### Windows
 
 ```powershell
-cd D:\KJS\사이드프로젝트\reportkit
+cd reportkit                     # 저장소를 받은 폴더
 py -3.12 -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
