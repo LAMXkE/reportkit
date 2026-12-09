@@ -129,7 +129,7 @@ header:
   image: "{{ brand.header_band }}"
 ```
 
-> `header.background`, `colors` 같은 **색 값은 표현식을 지원하지 않습니다.** 고객사별 색은 테마 파일로 나누세요. 텍스트와 이미지(`left/center/right`, `logo`, `image`)는 표현식을 지원합니다.
+> 머리글·바닥글·배경의 색과 크기는 데이터로 바꿀 수 있습니다(`background: "{{ brand.color }}"`, [06](06-design.md#데이터json로-값-넣기)). **테마 색(`colors`)은 표현식을 지원하지 않으므로** 고객사별 차트·제목 색은 테마 파일로 나누세요.
 
 ## 슬라이드용 페이지 따로 두기
 

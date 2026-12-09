@@ -81,6 +81,81 @@ footer:
   right: "{page} / {pages}"
 ```
 
+### 크기 조절
+
+| 키 | 기본값 | 단위 |
+|---|---|---|
+| `height_mm` | 12 | 띠 높이 (mm). 본문 여백이 자동으로 `높이 + 5mm`까지 늘어남 |
+| `logo_height_mm` | 7 | 로고 높이 (mm). 가로는 비율대로 |
+| `font_size` | `sizes.small - 0.5` | 글자 크기 (pt) |
+
+### 부품 파일로 나누기 (include)
+
+머리글·바닥글을 파일로 빼 두면 여러 리포트에서 같이 쓰고, 리포트마다 필요한 값만 바꿀 수 있습니다.
+
+```yaml
+# parts/header.yaml
+height_mm: 13
+image: assets/header_band.jpg
+logo: assets/logo_white.png
+right: "{{ period.label }}"
+```
+
+```yaml
+# report.yaml
+header:
+  include: parts/header.yaml
+  height_mm: 16                   # 이 리포트만 더 높게
+footer:
+  include: parts/footer.yaml
+```
+
+부품 파일 안의 경로(`image`, `logo`)는 `report.yaml` 폴더 기준입니다.
+
+### 데이터(JSON)로 값 넣기
+
+머리글·바닥글의 거의 모든 값에 `{{ }}` 표현식을 쓸 수 있습니다. 그래서 텍스트뿐 아니라 크기·색·로고·배경 이미지도 데이터 JSON으로 바꿀 수 있습니다.
+
+```yaml
+header:
+  height_mm: "{{ brand.header_height }}"
+  background: "{{ brand.color }}"
+  color: "{{ brand.text_color }}"
+  logo: "{{ brand.logo }}"              # 경로 또는 base64
+  left: "{{ company.name }}"
+  right: "{{ period.label }}"
+background:
+  image: "{{ brand.watermark }}"
+  opacity: "{{ brand.watermark_opacity }}"
+```
+
+```json
+{
+  "brand": {
+    "header_height": 15,
+    "color": "#0B5394",
+    "text_color": "#FFFFFF",
+    "logo": "data:image/png;base64,iVBORw0...",
+    "watermark": "/srv/brand/acme/watermark.png",
+    "watermark_opacity": 0.08
+  },
+  "company": { "name": "예시상사" },
+  "period": { "label": "2026년 11월" }
+}
+```
+
+| 표현식 가능 | 표현식 불가 (고정값) |
+|---|---|
+| `left` `center` `right` `logo` `image` `background` `color` `height_mm` `logo_height_mm` `font_size`, 배경의 `image` `color` `opacity` | `logo_position` `image_fit` `border` `show_on_cover`, 배경의 `fit` `include_cover` |
+
+숫자 값에 숫자가 아닌 것이 오거나 범위를 벗어나면(`opacity`는 0~1) 위치와 함께 오류가 납니다.
+
+### 구조의 한계
+
+머리글·바닥글의 구성은 **로고 + 왼쪽/가운데/오른쪽 텍스트 + 배경(색·이미지)** 으로 정해져 있습니다. 표나 차트 같은 블록을 넣을 수는 없습니다. 그런 내용은 페이지 첫 블록으로 넣으세요.
+
+### 쪽 번호
+
 - `{page}`는 현재 쪽, `{pages}`는 전체 쪽수입니다. DOCX에서는 Word 필드(PAGE, NUMPAGES)로 들어가서 편집해도 맞게 바뀝니다.
 - 띠 높이가 `margin_mm`보다 크면 위·아래 여백이 자동으로 `띠 높이 + 5mm`까지 늘어납니다. 본문이 머리글 밑으로 들어가지 않습니다.
 - **배경 있는 띠**(image/background)는 용지 가로 끝까지 채웁니다. 배경이 없으면 본문 폭에 맞춰 구분선만 그립니다.

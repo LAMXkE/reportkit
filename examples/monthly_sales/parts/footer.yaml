@@ -1,0 +1,5 @@
+# 바닥글 부품. {page} {pages} 는 쪽 번호
+height_mm: 11
+left: "대외비 · {{ company.division }}"
+center: "{{ company.name }}"
+right: "{page} / {pages}"

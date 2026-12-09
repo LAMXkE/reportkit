@@ -45,21 +45,35 @@ def _merge_override(item: dict[str, Any], overrides: dict[str, Any]) -> dict[str
     return merged
 
 
+def _load_include(ref: str, base_dir: Path, stack: tuple[Path, ...]) -> tuple[Any, Path]:
+    path = (base_dir / ref).resolve()
+    if path in stack:
+        raise TemplateError(f"include 순환 참조: {' -> '.join(map(str, stack + (path,)))}")
+    return _expand(_read_yaml(path), path.parent, stack + (path,)), path
+
+
 def _expand(node: Any, base_dir: Path, stack: tuple[Path, ...]) -> Any:
-    """리스트 안의 {include: ...} 항목을 재귀적으로 펼친다."""
+    """{include: ...} 를 재귀적으로 펼친다.
+
+    - 리스트 항목: 불러온 파일이 리스트면 그 항목들이 그 자리에 들어간다 (페이지·블록).
+    - 일반 값(매핑): header: {include: parts/header.yaml, right: "..."} 처럼 파일 내용 + 덮어쓰기.
+    """
     if isinstance(node, dict):
+        if isinstance(node.get("include"), str):
+            loaded, path = _load_include(node["include"], base_dir, stack)
+            if not isinstance(loaded, dict):
+                raise TemplateError(f"include 한 파일이 매핑(키: 값)이 아님: {path}")
+            overrides = {k: _expand(v, base_dir, stack) for k, v in node.items() if k != "include"}
+            return _merge_override(loaded, overrides)
         return {k: _expand(v, base_dir, stack) for k, v in node.items()}
     if not isinstance(node, list):
         return node
 
     out: list[Any] = []
     for item in node:
-        if isinstance(item, dict) and "include" in item:
-            path = (base_dir / item["include"]).resolve()
-            if path in stack:
-                raise TemplateError(f"include 순환 참조: {' -> '.join(map(str, stack + (path,)))}")
-            loaded = _expand(_read_yaml(path), path.parent, stack + (path,))
-            overrides = {k: v for k, v in item.items() if k != "include"}
+        if isinstance(item, dict) and isinstance(item.get("include"), str):
+            loaded, _ = _load_include(item["include"], base_dir, stack)
+            overrides = {k: _expand(v, base_dir, stack) for k, v in item.items() if k != "include"}
             items = loaded if isinstance(loaded, list) else [loaded]
             for it in items:
                 out.append(_merge_override(it, overrides) if isinstance(it, dict) else it)

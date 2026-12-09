@@ -341,6 +341,17 @@ class Resolver:
             self._img_cache[key] = img
         return img
 
+    def _number(
+        self, value: Any, ctx: Ctx, name: str, minimum: float | None = None, maximum: float | None = None
+    ) -> float:
+        """숫자 설정값. 표현식("{{ brand.header_height }}")도 받는다."""
+        v = to_number(self.ev.value(value, ctx) if isinstance(value, str) else value)
+        if v is None:
+            raise ResolveError(f"{name}: 숫자가 아님 ({value!r})")
+        if (minimum is not None and v < minimum) or (maximum is not None and v > maximum):
+            raise ResolveError(f"{name}: {v} 는 범위({minimum}~{maximum}) 밖")
+        return v
+
     def _band(self, spec: S.Band | str | None, ctx: Ctx, kind: str) -> RBand | None:
         if spec is None:
             if kind == "header":
@@ -349,20 +360,25 @@ class Resolver:
         elif isinstance(spec, str):
             spec = S.Band(right=spec) if kind == "header" else S.Band(left=spec, right="{page} / {pages}")
         t = self.theme
-        filled = bool(spec.background or spec.image)
+        background = self.ev.text(spec.background, ctx) or None
+        image = self._img(spec.image, ctx)
+        filled = bool(background or image)
+        font_size = (
+            self._number(spec.font_size, ctx, f"{kind}.font_size") if spec.font_size is not None else None
+        )
         return RBand(
             left=self.ev.text(spec.left, ctx),
             center=self.ev.text(spec.center, ctx),
             right=self.ev.text(spec.right, ctx),
             logo=self._img(spec.logo, ctx),
             logo_position=spec.logo_position,
-            logo_height_mm=spec.logo_height_mm,
-            height_mm=spec.height_mm,
-            background=spec.background,
-            image=self._img(spec.image, ctx),
+            logo_height_mm=self._number(spec.logo_height_mm, ctx, f"{kind}.logo_height_mm", minimum=1),
+            height_mm=self._number(spec.height_mm, ctx, f"{kind}.height_mm", minimum=3),
+            background=background,
+            image=image,
             image_fit=spec.image_fit,
-            color=spec.color or ("#FFFFFF" if filled else t.colors.muted),
-            font_size=spec.font_size or t.sizes.small - 0.5,
+            color=self.ev.text(spec.color, ctx) or ("#FFFFFF" if filled else t.colors.muted),
+            font_size=font_size or t.sizes.small - 0.5,
             border=spec.border and not filled,
             show_on_cover=spec.show_on_cover,
         )
@@ -373,11 +389,13 @@ class Resolver:
         if isinstance(spec, str):
             spec = S.Background(image=spec)
         img = self._img(spec.image, ctx)
+        opacity = self._number(spec.opacity, ctx, "background.opacity", minimum=0, maximum=1)
         if img is not None:
-            img = with_opacity(img, spec.opacity)
-        if img is None and not spec.color:
+            img = with_opacity(img, opacity)
+        color = self.ev.text(spec.color, ctx) or None
+        if img is None and not color:
             return None
-        bg = RBackground(image=img, color=spec.color, fit=spec.fit)
+        bg = RBackground(image=img, color=color, fit=spec.fit)
         self._bg_include_cover = spec.include_cover
         return bg
 

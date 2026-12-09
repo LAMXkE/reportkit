@@ -125,7 +125,22 @@ pages:
 
 ## include: 파일 나누기
 
-`pages`와 `blocks` 목록 안 어디서든 `include`를 쓸 수 있습니다.
+`include`는 두 군데에 쓸 수 있습니다.
+
+| 위치 | 예 | 동작 |
+|---|---|---|
+| `pages`·`blocks` 목록 항목 | `- include: pages/summary.yaml` | 파일 안의 페이지(블록) 하나 또는 리스트가 그 자리에 들어감 |
+| 설정 값(매핑) | `header: { include: parts/header.yaml }` | 파일 내용이 그 값이 됨. `header`, `footer`, `background`, `page_setup`, 페이지 `background` 등 |
+
+두 경우 모두 include와 같이 적은 키가 파일 내용을 덮어씁니다.
+
+```yaml
+header:
+  include: parts/header.yaml
+  right: "{{ period.label }}"     # 부품은 그대로 쓰고 오른쪽 텍스트만 바꿈
+```
+
+목록 항목 include의 자세한 규칙은 아래와 같습니다.
 
 ```yaml
 pages:

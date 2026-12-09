@@ -38,11 +38,16 @@
           "type": "string"
         },
         "opacity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
           "default": 1.0,
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Opacity",
-          "type": "number"
+          "title": "Opacity"
         },
         "include_cover": {
           "default": false,
@@ -55,7 +60,7 @@
     },
     "Band": {
       "additionalProperties": false,
-      "description": "머리글/바닥글.\n\n텍스트 안의 {page}, {pages} 는 출력 시 페이지 번호/전체 페이지 수로 바뀐다.",
+      "description": "머리글/바닥글.\n\n텍스트 안의 {page}, {pages} 는 출력 시 페이지 번호/전체 페이지 수로 바뀐다.\nborder / show_on_cover / *_fit / logo_position 을 뺀 모든 값에 \"{{ }}\" 표현식을 쓸 수 있다.",
       "properties": {
         "left": {
           "anyOf": [
@@ -115,14 +120,28 @@
           "type": "string"
         },
         "logo_height_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
           "default": 7,
-          "title": "Logo Height Mm",
-          "type": "number"
+          "title": "Logo Height Mm"
         },
         "height_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
           "default": 12,
-          "title": "Height Mm",
-          "type": "number"
+          "title": "Height Mm"
         },
         "background": {
           "anyOf": [
@@ -174,6 +193,9 @@
           "anyOf": [
             {
               "type": "number"
+            },
+            {
+              "type": "string"
             },
             {
               "type": "null"
@@ -237,10 +259,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/BlockRepeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -478,10 +518,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/BlockRepeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -558,10 +616,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/BlockRepeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -650,10 +726,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/BlockRepeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -776,10 +870,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/BlockRepeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -865,10 +977,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/BlockRepeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -982,10 +1112,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Repeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Repeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -1046,20 +1194,38 @@
         "background": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Background"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Background"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Background"
             },
             {
-              "type": "string"
-            },
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
-          "default": null,
-          "title": "Background"
+          "default": null
         },
         "blocks": {
           "default": [],
@@ -1327,10 +1493,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/BlockRepeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -1412,10 +1596,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/BlockRepeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -1496,10 +1698,28 @@
         "total": {
           "anyOf": [
             {
-              "$ref": "#/$defs/TableTotal"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TableTotal"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -1583,10 +1803,28 @@
         "repeat": {
           "anyOf": [
             {
-              "$ref": "#/$defs/BlockRepeat"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             {
-              "type": "null"
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
             }
           ],
           "default": null
@@ -1681,10 +1919,50 @@
   "additionalProperties": false,
   "properties": {
     "report": {
-      "$ref": "#/$defs/ReportMeta"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReportMeta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "include"
+          ],
+          "properties": {
+            "include": {
+              "type": "string",
+              "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
     },
     "page_setup": {
-      "$ref": "#/$defs/PageSetup",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PageSetup",
+          "default": {
+            "size": "A4",
+            "orientation": "portrait",
+            "margin_mm": 18.0,
+            "slide": "16:9"
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "include"
+          ],
+          "properties": {
+            "include": {
+              "type": "string",
+              "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+            }
+          },
+          "additionalProperties": true
+        }
+      ],
       "default": {
         "size": "A4",
         "orientation": "portrait",
@@ -1743,47 +2021,101 @@
     "header": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Band"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Band"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Header"
         },
         {
-          "type": "string"
-        },
-        {
-          "type": "null"
+          "type": "object",
+          "required": [
+            "include"
+          ],
+          "properties": {
+            "include": {
+              "type": "string",
+              "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+            }
+          },
+          "additionalProperties": true
         }
       ],
-      "default": null,
-      "title": "Header"
+      "default": null
     },
     "footer": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Band"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Band"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Footer"
         },
         {
-          "type": "string"
-        },
-        {
-          "type": "null"
+          "type": "object",
+          "required": [
+            "include"
+          ],
+          "properties": {
+            "include": {
+              "type": "string",
+              "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+            }
+          },
+          "additionalProperties": true
         }
       ],
-      "default": null,
-      "title": "Footer"
+      "default": null
     },
     "background": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Background"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Background"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Background"
         },
         {
-          "type": "string"
-        },
-        {
-          "type": "null"
+          "type": "object",
+          "required": [
+            "include"
+          ],
+          "properties": {
+            "include": {
+              "type": "string",
+              "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+            }
+          },
+          "additionalProperties": true
         }
       ],
-      "default": null,
-      "title": "Background"
+      "default": null
     },
     "pages": {
       "items": {

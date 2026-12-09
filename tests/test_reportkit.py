@@ -608,3 +608,64 @@ def test_allowed_formats(tmp_path):
     assert main(["render", str(tmp_path / "r.yaml"), "-f", "all", "-o", str(out)]) == 0
     assert sorted(p.suffix for p in out.iterdir()) == [".docx", ".pdf"]
     assert main(["render", str(tmp_path / "r.yaml"), "-f", "pptx", "-o", str(out)]) == 2
+
+
+# ------------------------------------------------------------ 머리글/바닥글: include + JSON 값
+def test_band_include_and_json_values(tmp_path):
+    (tmp_path / "logo.png").write_bytes(_png_bytes())
+    _write(
+        tmp_path / "parts" / "header.yaml",
+        {
+            "height_mm": "{{ brand.header_height }}",
+            "background": "{{ brand.color }}",
+            "left": "{{ company }}",
+            "logo": "{{ brand.logo }}",
+            "font_size": 9,
+        },
+    )
+    _write(
+        tmp_path / "r.yaml",
+        {
+            "report": {"title": "t"},
+            "header": {"include": "parts/header.yaml", "right": "{{ period }}"},  # 부품 + 덮어쓰기
+            "footer": {"left": "{{ company }}", "right": "{page}/{pages}", "height_mm": 9},
+            "background": {"image": "logo.png", "opacity": "{{ brand.watermark }}"},
+            "pages": [{"id": "a", "title": "가", "blocks": [{"type": "text", "text": "x"}]}],
+        },
+    )
+    data = {
+        "company": "예시상사",
+        "period": "2026-12",
+        "brand": {"header_height": 20, "color": "#0B5394", "logo": "logo.png", "watermark": 0.1},
+    }
+    rep = Report.load(tmp_path / "r.yaml")
+    doc = rep.build(data, strict=True)
+    h = doc.header
+    assert (h.height_mm, h.background, h.left, h.right, h.font_size) == (
+        20,
+        "#0B5394",
+        "예시상사",
+        "2026-12",
+        9,
+    )
+    assert h.logo is not None and h.color == "#FFFFFF"
+    assert doc.margin_top_mm == 25  # 띠 20mm + 5mm
+    assert doc.footer.height_mm == 9
+    assert doc.pages[0].background is not None
+    for fmt in ("html", "pdf", "docx", "pptx"):
+        assert rep.render(data, formats=[fmt], out_dir=tmp_path / "o")[fmt].stat().st_size > 1000
+
+    with pytest.raises(ResolveError, match="height_mm"):
+        rep.build({**data, "brand": {**data["brand"], "header_height": "크게"}})
+    with pytest.raises(ResolveError, match="opacity"):
+        rep.build({**data, "brand": {**data["brand"], "watermark": 3}})
+
+
+def test_mapping_include_must_be_mapping(tmp_path):
+    _write(tmp_path / "parts" / "h.yaml", ["not", "a", "mapping"])
+    _write(
+        tmp_path / "r.yaml",
+        {"report": {"title": "t"}, "header": {"include": "parts/h.yaml"}, "pages": [{"id": "a"}]},
+    )
+    with pytest.raises(TemplateError, match="매핑"):
+        Report.load(tmp_path / "r.yaml")

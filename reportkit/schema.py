@@ -183,6 +183,7 @@ class Band(_Model):
     """머리글/바닥글.
 
     텍스트 안의 {page}, {pages} 는 출력 시 페이지 번호/전체 페이지 수로 바뀐다.
+    border / show_on_cover / *_fit / logo_position 을 뺀 모든 값에 "{{ }}" 표현식을 쓸 수 있다.
     """
 
     left: str | None = None
@@ -191,8 +192,8 @@ class Band(_Model):
     logo: str | None = None
     """로고 이미지 (파일 경로 / data URI / base64)."""
     logo_position: Literal["left", "right"] = "left"
-    logo_height_mm: float = 7
-    height_mm: float = 12
+    logo_height_mm: float | str = 7
+    height_mm: float | str = 12
     """띠 높이. 페이지 위/아래 여백이 이보다 작으면 자동으로 늘어난다."""
     background: str | None = None
     """배경색 (예: "#1F4E79")."""
@@ -201,7 +202,7 @@ class Band(_Model):
     image_fit: Literal["cover", "contain", "stretch"] = "cover"
     color: str | None = None
     """글자색. 기본은 배경이 있으면 흰색, 없으면 muted."""
-    font_size: float | None = None
+    font_size: float | str | None = None
     border: bool = True
     """배경이 없을 때 본문과 구분선 표시."""
     show_on_cover: bool = False
@@ -211,7 +212,7 @@ class Background(_Model):
     image: str | None = None
     color: str | None = None
     fit: Literal["cover", "contain", "stretch"] = "cover"
-    opacity: float = Field(1.0, ge=0, le=1)
+    opacity: float | str = 1.0
     """0~1. 워터마크처럼 쓰려면 0.05~0.15."""
     include_cover: bool = False
     """문서 전체 배경을 표지에도 적용할지."""

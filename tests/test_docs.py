@@ -46,7 +46,8 @@ def _check(node):
     if not isinstance(node, dict):
         return
     if "pages" in node and "report" in node:
-        Template.model_validate(node)
+        if not any(isinstance(v, dict) and "include" in v for v in node.values()):
+            Template.model_validate(node)
         return
     if "id" in node and ("blocks" in node or "layout" in node or "repeat" in node):
         Page.model_validate(node)
@@ -58,7 +59,7 @@ def _check(node):
         Theme.model_validate({k: v for k, v in node.items() if k != "extends"})
         return
     for key in ("header", "footer"):
-        if isinstance(node.get(key), dict):
+        if isinstance(node.get(key), dict) and "include" not in node[key]:  # 부품 include 는 파일 내용을 모름
             Band.model_validate(node[key])
     if isinstance(node.get("blocks"), list):
         _check(node["blocks"])

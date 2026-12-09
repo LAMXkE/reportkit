@@ -26,15 +26,29 @@ _INCLUDE = {
 }
 
 
+def _refers_model(prop: dict[str, Any]) -> bool:
+    if "$ref" in prop:
+        return True
+    return any("$ref" in alt for alt in prop.get("anyOf", []))
+
+
 def _allow_include(schema: dict[str, Any]) -> dict[str, Any]:
-    """pages / blocks 리스트에 {include: ...} 항목도 허용하도록 고친다."""
+    """{include: ...} 를 허용하도록 고친다.
+
+    - pages / blocks 리스트 항목
+    - 객체 값 (header, footer, background, page_setup 등): {include: 파일, ...덮어쓸 키}
+    """
     defs = schema.get("$defs", {})
     targets = [schema] + list(defs.values())
     for node in targets:
-        for key in ("pages", "blocks"):
-            prop = node.get("properties", {}).get(key)
-            if prop and prop.get("type") == "array" and "items" in prop:
+        for key, prop in list(node.get("properties", {}).items()):
+            if key in ("pages", "blocks") and prop.get("type") == "array" and "items" in prop:
                 prop["items"] = {"anyOf": [prop["items"], _INCLUDE]}
+            elif _refers_model(prop):
+                node["properties"][key] = {
+                    "anyOf": [prop, _INCLUDE],
+                    **{k: prop[k] for k in ("description", "default") if k in prop},
+                }
     return schema
 
 

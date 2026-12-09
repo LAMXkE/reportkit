@@ -1,0 +1,8 @@
+# 머리글 부품. report.yaml 에서 header: {include: parts/header.yaml} 로 불러오고,
+# 필요한 키만 그 자리에서 덮어쓴다. 모든 값에 {{ }} 로 데이터 JSON 값을 넣을 수 있다.
+height_mm: 13
+image: assets/header_band.jpg         # 띠 배경 이미지 (용지 폭 전체)
+logo: assets/logo_white.png
+logo_height_mm: 6.5
+right: "{{ period.label }}"
+color: "#FFFFFF"
