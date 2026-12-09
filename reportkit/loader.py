@@ -8,6 +8,8 @@
         enabled: false                            # include 한 페이지의 키 덮어쓰기
     blocks:
       - include: blocks/disclaimer.yaml           # 블록도 동일
+      - include: components/kpi_row.yaml          # 여러 블록 묶음(컴포넌트) + 변수 전달
+        with: { src: "{{ region }}" }
 
 include 경로는 그 include 를 적은 파일 기준 상대 경로다.
 """
@@ -35,6 +37,14 @@ def _read_yaml(path: Path) -> Any:
         raise TemplateError(f"YAML 문법 오류 ({path}): {e}") from e
 
 
+def _merge_override(item: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+    """include 덮어쓰기. with 는 통째로 바꾸지 않고 키 단위로 합친다 (컴포넌트 기본값 + 넘긴 값)."""
+    merged = {**item, **overrides}
+    if isinstance(item.get("with"), dict) and isinstance(overrides.get("with"), dict):
+        merged["with"] = {**item["with"], **overrides["with"]}
+    return merged
+
+
 def _expand(node: Any, base_dir: Path, stack: tuple[Path, ...]) -> Any:
     """리스트 안의 {include: ...} 항목을 재귀적으로 펼친다."""
     if isinstance(node, dict):
@@ -52,7 +62,7 @@ def _expand(node: Any, base_dir: Path, stack: tuple[Path, ...]) -> Any:
             overrides = {k: v for k, v in item.items() if k != "include"}
             items = loaded if isinstance(loaded, list) else [loaded]
             for it in items:
-                out.append({**it, **overrides} if isinstance(it, dict) else it)
+                out.append(_merge_override(it, overrides) if isinstance(it, dict) else it)
         else:
             out.append(_expand(item, base_dir, stack))
     return out

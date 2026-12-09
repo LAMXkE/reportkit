@@ -102,6 +102,32 @@
           ],
           "default": null
         },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
+        },
         "width": {
           "anyOf": [
             {
@@ -317,6 +343,32 @@
           ],
           "default": null
         },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
+        },
         "width": {
           "anyOf": [
             {
@@ -370,6 +422,32 @@
             }
           ],
           "default": null
+        },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
         },
         "width": {
           "anyOf": [
@@ -436,6 +514,32 @@
             }
           ],
           "default": null
+        },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
         },
         "width": {
           "anyOf": [
@@ -537,6 +641,32 @@
           ],
           "default": null
         },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
+        },
         "width": {
           "anyOf": [
             {
@@ -599,6 +729,32 @@
             }
           ],
           "default": null
+        },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
         },
         "width": {
           "anyOf": [
@@ -727,6 +883,32 @@
           ],
           "default": null
         },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
+        },
         "width": {
           "anyOf": [
             {
@@ -785,6 +967,32 @@
             }
           ],
           "default": null
+        },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
         },
         "width": {
           "anyOf": [
@@ -931,6 +1139,32 @@
           ],
           "default": null
         },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
+        },
         "width": {
           "anyOf": [
             {
@@ -1041,6 +1275,32 @@
         }
       ],
       "default": null
+    },
+    "with": {
+      "additionalProperties": true,
+      "title": "With",
+      "type": "object"
+    },
+    "formats": {
+      "anyOf": [
+        {
+          "items": {
+            "enum": [
+              "html",
+              "pdf",
+              "docx",
+              "pptx"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Formats"
     },
     "layout": {
       "default": "default",

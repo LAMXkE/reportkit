@@ -16,6 +16,8 @@ page_setup:
   margin_mm: 16
   slide: "16:9"
 
+formats: [html, pdf, docx, pptx]   # 허용 출력 포맷. 예: [pdf] 로 두면 PDF 만 만들 수 있다
+
 theme: default          # 또는 themes/brand.yaml, 또는 {extends: default, colors: {...}}
 
 # 머리글: 배경 이미지 띠 + 흰색 로고 + 좌/우 텍스트
@@ -53,3 +55,4 @@ pages:
   - include: pages/region.yaml
   - include: pages/appendix.yaml
     enabled: false                      # 기본은 끔. --on appendix 로 켤 수 있다
+    formats: [html, pdf, docx]          # 부록(원자료 표)은 슬라이드에서 제외

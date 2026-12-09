@@ -31,6 +31,7 @@ blocks:
       sum: [revenue, units]
 
   - type: text
+    formats: [html, pdf, docx]     # 각주는 문서에만, 슬라이드에서는 생략
     size: small
     tone: muted
     text: "이익(추정) = 매출 × 이익률. 서비스 매출에는 설치·이전 비용이 포함됩니다."

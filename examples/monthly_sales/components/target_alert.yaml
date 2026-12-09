@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
+# 컴포넌트: 목표 미달 경고 상자. include 할 때 with 로 값을 넘긴다.
+#   - include: ../components/target_alert.yaml
+#     with: { name: "{{ region.name }}", actual: "{{ region.revenue }}", target: "{{ region.target }}" }
+type: text
+tone: callout
+with:
+  unit: compact_ko          # 기본값. include 쪽 with 에서 덮어쓸 수 있다
+when: "{{ actual < target }}"
+text: "**{{ name }} 목표 미달** — 목표 대비 {{ (target - actual) | fmt(unit) }} 부족합니다."

@@ -50,13 +50,19 @@ def main(argv: list[str] | None = None) -> int:
 
     r = sub.add_parser("render", help="리포트 생성")
     common(r)
-    r.add_argument("-f", "--format", default="html", help=f"쉼표로 구분 ({','.join(FORMATS)}, all)")
+    r.add_argument(
+        "-f",
+        "--format",
+        help=f"쉼표로 구분 ({','.join(FORMATS)}) 또는 all(템플릿이 허용하는 전부). "
+        "생략하면 템플릿 formats, 그것도 없으면 html",
+    )
     r.add_argument("-o", "--out", default="out", help="출력 폴더")
     r.add_argument("-n", "--name", help="출력 파일 이름 (확장자 제외)")
     r.add_argument("--pdf-engine", choices=["reportlab", "chrome"], help="PDF 엔진 (기본 reportlab)")
 
     pg = sub.add_parser("pages", help="출력될 페이지 목록 보기")
     common(pg)
+    pg.add_argument("-f", "--format", help="이 포맷에서 나올 페이지 보기 (formats 제한 반영)")
 
     v = sub.add_parser("validate", help="템플릿 검증만")
     v.add_argument("template")
@@ -80,6 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "validate":
             rep = Report.load(args.template)
             print(f"OK: 페이지 {len(rep.page_ids())}개 ({', '.join(rep.page_ids())})")
+            print(f"    출력 포맷: {', '.join(rep.allowed_formats)}")
             return 0
 
         rep = Report.load(args.template, theme=args.theme)
@@ -87,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         kw = dict(profile=args.profile, pages=_page_overrides(args), strict=args.strict)
 
         if args.cmd == "pages":
-            doc = rep.build(data, **kw)
+            doc = rep.build(data, fmt=args.format, **kw)
             produced = {p.source_id for p in doc.pages}
             for pid in rep.page_ids():
                 mark = "●" if pid in produced else "○"
@@ -97,9 +104,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  경고: {w}", file=sys.stderr)
             return 0
 
-        formats = (
-            FORMATS if args.format == "all" else [f.strip() for f in args.format.split(",") if f.strip()]
-        )
+        if args.format is None:
+            formats = None  # 템플릿 formats, 없으면 html
+        elif args.format == "all":
+            formats = list(rep.allowed_formats)
+        else:
+            formats = [f.strip() for f in args.format.split(",") if f.strip()]
         opts = {"pdf_engine": args.pdf_engine} if args.pdf_engine else None
         results = rep.render(data, formats=formats, out_dir=args.out, name=args.name, options=opts, **kw)
         for fmt, path in results.items():

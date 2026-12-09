@@ -157,6 +157,7 @@ class Resolver:
         self.theme = theme
         self.ev = Evaluator(strict=strict)
         self.warnings: list[str] = []
+        self.fmt: str | None = None
         self._img_cache: dict[str, ImageData] = {}
         self._bg_include_cover = False
         self._toc_depth = {p.id: p.toc_depth for p in tpl.pages if p.layout == "toc"}
@@ -179,13 +180,16 @@ class Resolver:
         *,
         profile: str | None = None,
         pages: dict[str, Any] | None = None,
+        fmt: str | None = None,
     ) -> Document:
+        """fmt 를 주면 그 포맷용 문서를 만든다 (formats 로 제한된 페이지/블록 반영)."""
+        self.fmt = fmt
         data = dict(data or {})
         ctrl = data.pop("_report", None) or {}
         profile = profile or ctrl.get("profile")
         overrides = {**(ctrl.get("pages") or {}), **(pages or {})}
 
-        ctx: Ctx = {**data, "data": data}
+        ctx: Ctx = {**data, "data": data, "format": fmt}
         meta = self.tpl.report
         t = lambda s: self._safe(lambda: self.ev.text(s, ctx), "report")  # noqa: E731
         report_info = {
@@ -203,8 +207,11 @@ class Resolver:
 
         out_pages: list[RPage] = []
         for page in select_pages(self.tpl, profile, overrides):
+            if not self._for_format(page.formats):
+                continue
             for pid, pctx in self._expand_repeat(page, ctx):
                 where = f"page '{pid}'"
+                pctx = self._safe(lambda: self._with_vars(page.with_, pctx), where)
                 if not self._safe(lambda: self.ev.truthy(page.when, pctx), where):
                     continue
                 rpage = self._page(page, pid, pctx)
@@ -251,7 +258,10 @@ class Resolver:
         blocks: list[RBlock] = []
         for i, b in enumerate(page.blocks):
             where = f"page '{pid}' block #{i + 1} ({b.type}{' ' + b.id if b.id else ''})"
+            if not self._for_format(b.formats):
+                continue
             for bctx in self._block_contexts(b, ctx, where):
+                bctx = self._safe(lambda: self._with_vars(b.with_, bctx), where)
                 if not self._safe(lambda: self.ev.truthy(b.when, bctx), where):
                     continue
                 rb = self._safe(lambda: self._block_fns[b.type](b, bctx), where)
@@ -270,6 +280,18 @@ class Resolver:
             show_header=page.header,
             show_footer=page.footer,
         )
+
+    def _for_format(self, formats: list[str] | None) -> bool:
+        return formats is None or self.fmt is None or self.fmt in formats
+
+    def _with_vars(self, with_: dict[str, Any], ctx: Ctx) -> Ctx:
+        """with: 변수를 현재 컨텍스트에서 평가해 덧붙인다 (앞의 변수를 뒤에서 참조 가능)."""
+        if not with_:
+            return ctx
+        out = dict(ctx)
+        for k, v in with_.items():
+            out[k] = self.ev.value(v, out) if isinstance(v, str) else v
+        return out
 
     def _block_contexts(self, b: Any, ctx: Ctx, where: str) -> list[Ctx]:
         """블록 repeat: 리스트 항목마다 컨텍스트 하나."""
@@ -388,7 +410,7 @@ class Resolver:
             # 템플릿(YAML)에 적은 항목만 표현식을 평가한다. 데이터에서 온 값은 그대로 쓴다
             # (데이터 안의 "{{ }}" 가 실행되지 않도록).
             if isinstance(it, dict) and not from_data:
-                it = {k: (self.ev.value(v, ctx) if k != "format" else v) for k, v in it.items()}
+                it = {k: self.ev.value(v, ctx) for k, v in it.items()}
             out.append(model.model_validate(it))
         return out
 
@@ -448,7 +470,8 @@ class Resolver:
             return get_field(row, c.field) if c.field else None
 
         raw = [[cell_raw(r, c) for c in cols] for r in rows]
-        body = [[format_value(v, c.format) for v, c in zip(rr, cols)] for rr in raw]
+        fmts = [self.ev.text(c.format, ctx) for c in cols]  # 컴포넌트에서 "{{ unit }}" 처럼 넘길 수 있게
+        body = [[format_value(v, f) for v, f in zip(rr, fmts)] for rr in raw]
 
         aligns = []
         for j, c in enumerate(cols):
@@ -468,7 +491,7 @@ class Resolver:
                     total.append(self.ev.text(b.total.label, ctx) or "")
                 elif c.field and c.field in b.total.sum:
                     s = sum(to_number(rr[j]) or 0 for rr in raw)
-                    total.append(format_value(s, c.format))
+                    total.append(format_value(s, fmts[j]))
                 else:
                     total.append("")
 
@@ -505,7 +528,7 @@ class Resolver:
             series=series,
             point_colors=[self.theme.series_color(i) for i in range(len(cats))] if is_pie else [],
             height=b.height,
-            value_format=b.value_format,
+            value_format=self.ev.text(b.value_format, ctx),
             show_values=b.show_values,
             legend=legend,
         )

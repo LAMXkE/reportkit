@@ -474,3 +474,137 @@ def test_committed_schemas_up_to_date():
     for name, schema in build_schemas().items():
         committed = json.loads((ROOT / "schemas" / name).read_text(encoding="utf-8"))
         assert committed == schema, f"schemas/{name} 이 오래됨: reportkit schema -o schemas 실행"
+
+
+# ------------------------------------------------------------ 컴포넌트(include + with) / 출력 포맷 제한
+def _write(path, obj):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(obj, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def test_component_include_with_vars(tmp_path):
+    # 블록 두 개짜리 컴포넌트, 기본값 with 를 가진다
+    _write(
+        tmp_path / "components" / "kpi.yaml",
+        [
+            {"type": "heading", "text": "{{ title }}", "with": {"title": "기본 제목", "unit": "won"}},
+            {
+                "type": "kv",
+                "with": {"unit": "won"},
+                "items": [{"label": "값", "value": "{{ v }}", "format": "number"}],
+            },
+        ],
+    )
+    _write(
+        tmp_path / "pages" / "p.yaml",
+        {
+            "id": "p",
+            "blocks": [
+                {"include": "../components/kpi.yaml", "with": {"v": "{{ a }}"}},
+                {"include": "../components/kpi.yaml", "with": {"title": "두 번째", "v": "{{ b * 2 }}"}},
+            ],
+        },
+    )
+    _write(tmp_path / "r.yaml", {"report": {"title": "t"}, "pages": [{"include": "pages/p.yaml"}]})
+    rep = Report.load(tmp_path / "r.yaml")
+    # include 쪽 with 와 컴포넌트 기본 with 가 키 단위로 합쳐짐
+    assert rep.template.pages[0].blocks[0].with_ == {"title": "기본 제목", "unit": "won", "v": "{{ a }}"}
+    blocks = rep.build({"a": 1000, "b": 21}, strict=True).pages[0].blocks
+    assert [b.text for b in blocks if b.kind == "heading"] == ["기본 제목", "두 번째"]
+    assert [b.items[0][1] for b in blocks if b.kind == "kv"] == ["1,000", "42"]
+
+
+def test_page_include_with_vars(tmp_path):
+    """같은 페이지 파일을 다른 값으로 두 번 include."""
+    _write(
+        tmp_path / "pages" / "sec.yaml",
+        {"id": "sec", "title": "{{ name }} 현황", "blocks": [{"type": "table", "data": "{{ rows }}"}]},
+    )
+    _write(
+        tmp_path / "r.yaml",
+        {
+            "report": {"title": "t"},
+            "pages": [
+                {"include": "pages/sec.yaml", "id": "east", "with": {"name": "동부", "rows": "{{ east }}"}},
+                {"include": "pages/sec.yaml", "id": "west", "with": {"name": "서부", "rows": "{{ west }}"}},
+            ],
+        },
+    )
+    doc = Report.load(tmp_path / "r.yaml").build(
+        {"east": [{"a": 1}], "west": [{"a": 2}, {"a": 3}]}, strict=True
+    )
+    assert [(p.id, p.title, len(p.blocks[0].rows)) for p in doc.pages] == [
+        ("east", "동부 현황", 1),
+        ("west", "서부 현황", 2),
+    ]
+
+
+def _format_template(tmp_path, formats=None):
+    tpl = {
+        "report": {"title": "t"},
+        "pages": [
+            {"id": "toc", "layout": "toc", "title": "목차"},
+            {
+                "id": "doc_only",
+                "title": "문서 전용",
+                "formats": ["pdf", "docx", "html"],
+                "blocks": [{"type": "text", "text": "x"}],
+            },
+            {
+                "id": "slide_only",
+                "title": "슬라이드 전용",
+                "formats": ["pptx"],
+                "blocks": [{"type": "text", "text": "y"}],
+            },
+            {
+                "id": "both",
+                "title": "공통",
+                "blocks": [
+                    {"type": "text", "text": "공통 문단"},
+                    {"type": "text", "text": "PDF 각주", "formats": ["pdf"]},
+                    {"type": "text", "text": "{{ format }} 로 출력 중"},
+                ],
+            },
+        ],
+    }
+    if formats:
+        tpl["formats"] = formats
+    _write(tmp_path / "r.yaml", tpl)
+    return Report.load(tmp_path / "r.yaml")
+
+
+def test_page_and_block_formats(tmp_path):
+    rep = _format_template(tmp_path)
+    pdf, pptx = rep.build({}, fmt="pdf"), rep.build({}, fmt="pptx")
+    assert [p.id for p in pdf.pages] == ["toc", "doc_only", "both"]
+    assert [p.id for p in pptx.pages] == ["toc", "slide_only", "both"]
+    assert [e.title for e in pptx.pages[0].toc] == ["슬라이드 전용", "공통"]  # 목차도 포맷별
+    texts = lambda d: [b.paragraphs[0].plain for b in d.pages[-1].blocks]  # noqa: E731
+    assert texts(pdf) == ["공통 문단", "PDF 각주", "pdf 로 출력 중"]
+    assert texts(pptx) == ["공통 문단", "pptx 로 출력 중"]
+    # fmt 없이 build 하면 제한 없이 전부 (검사용)
+    assert len(rep.build({}).pages) == 4
+
+    res = rep.render({}, formats=["pdf", "pptx"], out_dir=tmp_path / "o")
+    assert len(PdfReader(res["pdf"]).pages) == 3  # 목차, 문서 전용, 공통
+    assert len(Presentation(res["pptx"]).slides) == 3
+
+
+def test_allowed_formats(tmp_path):
+    from reportkit.cli import main
+
+    rep = _format_template(tmp_path, formats=["pdf", "docx"])
+    assert rep.allowed_formats == ("pdf", "docx")
+    with pytest.raises(ValueError, match="허용하지 않습니다"):
+        rep.render({}, formats=["pdf", "pptx"], out_dir=tmp_path / "o")
+    assert not (tmp_path / "o" / "report.pdf").exists()  # 하나라도 막히면 아무것도 만들지 않음
+    with pytest.raises(ValueError):
+        rep.render_bytes({}, "html")
+
+    res = rep.render({}, out_dir=tmp_path / "o2")  # formats 생략 → 템플릿의 허용 포맷 전부
+    assert sorted(res) == ["docx", "pdf"]
+
+    out = tmp_path / "cli"
+    assert main(["render", str(tmp_path / "r.yaml"), "-f", "all", "-o", str(out)]) == 0
+    assert sorted(p.suffix for p in out.iterdir()) == [".docx", ".pdf"]
+    assert main(["render", str(tmp_path / "r.yaml"), "-f", "pptx", "-o", str(out)]) == 2

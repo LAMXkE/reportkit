@@ -14,6 +14,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field
 
 Align = Literal["left", "center", "right"]
+Format = Literal["html", "pdf", "docx", "pptx"]
 
 
 class _Model(BaseModel):
@@ -32,6 +33,10 @@ class BlockBase(_Model):
     when: Any = None
     """조건식. 거짓이면 이 블록은 출력하지 않는다."""
     repeat: BlockRepeat | None = None
+    with_: dict[str, Any] = Field(default_factory=dict, alias="with")
+    """이 블록 안에서 쓸 변수. include 한 컴포넌트에 값을 넘길 때 쓴다: {with: {r: "{{ region }}"}}"""
+    formats: list[Format] | None = None
+    """이 블록을 출력할 포맷. 생략하면 모든 포맷 (예: [pptx] 면 슬라이드에만)."""
     width: float | str = 1
     """한 줄에서 차지하는 비율. 1, 0.5, "1/2", "50%" 등. 합이 1이 될 때까지 같은 줄에 배치."""
 
@@ -228,6 +233,10 @@ class Page(_Model):
     when: Any = None
     """데이터 조건. 켜져 있어도 이 조건이 거짓이면 출력하지 않는다."""
     repeat: Repeat | None = None
+    with_: dict[str, Any] = Field(default_factory=dict, alias="with")
+    """이 페이지 안에서 쓸 변수. 같은 페이지 파일을 다른 값으로 여러 번 include 할 때 쓴다."""
+    formats: list[Format] | None = None
+    """이 페이지를 출력할 포맷. 생략하면 모든 포맷."""
     layout: Literal["default", "cover", "toc"] = "default"
     """toc: 목차 페이지. 블록 대신 이 페이지 뒤의 페이지 제목들이 자동으로 나열된다."""
     toc_depth: int = Field(1, ge=1, le=2)
@@ -262,6 +271,8 @@ class Template(_Model):
     report: ReportMeta
     page_setup: PageSetup = PageSetup()
     theme: str | dict[str, Any] | None = None
+    formats: list[Format] | None = None
+    """이 리포트가 허용하는 출력 포맷. 생략하면 4개 전부. 목록에 없는 포맷을 요청하면 오류."""
     profiles: dict[str, list[str]] = {}
     """이름 붙인 페이지 묶음. 프로필을 고르면 목록에 있는 페이지만 출력된다."""
     header: Band | str | None = None

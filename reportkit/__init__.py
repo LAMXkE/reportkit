@@ -46,19 +46,38 @@ class Report:
         profile: str | None = None,
         pages: dict[str, Any] | None = None,
         strict: bool = False,
+        fmt: str | None = None,
     ) -> Document:
-        """데이터를 채운 중간 문서(IR) 생성. 렌더링 없이 검사/테스트할 때 유용."""
+        """데이터를 채운 중간 문서(IR) 생성. 렌더링 없이 검사/테스트할 때 유용.
+
+        fmt 를 주면 그 포맷에서 실제로 나올 페이지/블록만 담는다 (formats 제한 반영).
+        """
+        if fmt is not None:
+            self.check_format(fmt)
         if isinstance(data, (str, Path)):
             data = json.loads(Path(data).read_text(encoding="utf-8"))
         return Resolver(self.template, self.base_dir, self.theme, strict).resolve(
-            data, profile=profile, pages=pages
+            data, profile=profile, pages=pages, fmt=fmt
         )
+
+    @property
+    def allowed_formats(self) -> tuple[str, ...]:
+        """이 리포트가 허용하는 출력 포맷 (템플릿 formats, 없으면 전부)."""
+        return tuple(self.template.formats or FORMATS)
+
+    def check_format(self, fmt: str) -> None:
+        if fmt not in FORMATS:
+            raise ValueError(f"지원하지 않는 포맷: {fmt} (지원: {', '.join(FORMATS)})")
+        if fmt not in self.allowed_formats:
+            raise ValueError(
+                f"이 리포트는 {fmt} 출력을 허용하지 않습니다 (허용: {', '.join(self.allowed_formats)})"
+            )
 
     def render(
         self,
         data: dict[str, Any] | str | Path | None,
         *,
-        formats: Iterable[str] = ("html",),
+        formats: Iterable[str] | None = None,
         out_dir: str | Path = "out",
         name: str | None = None,
         profile: str | None = None,
@@ -66,16 +85,26 @@ class Report:
         strict: bool = False,
         options: dict[str, Any] | None = None,
     ) -> dict[str, Path]:
-        """options: 렌더러 옵션. 예) {"pdf_engine": "chrome"}"""
-        doc = self.build(data, profile=profile, pages=pages, strict=strict)
+        """formats 를 생략하면 템플릿의 formats 전부 (템플릿에도 없으면 html).
+        options: 렌더러 옵션. 예) {"pdf_engine": "chrome"}"""
+        if formats is None:
+            formats = self.template.formats or ["html"]
+        formats = list(dict.fromkeys(formats))
+        for fmt in formats:  # 하나라도 허용되지 않으면 아무것도 만들지 않는다
+            self.check_format(fmt)
+        if isinstance(data, (str, Path)):
+            data = json.loads(Path(data).read_text(encoding="utf-8"))
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        stem = name or doc.id
         results: dict[str, Path] = {}
+        warnings: list[str] = []
         for fmt in formats:
+            # 포맷마다 문서를 따로 만든다: 포맷 전용 페이지/블록, 목차, {{ format }} 이 반영되도록
+            doc = self.build(data, profile=profile, pages=pages, strict=strict, fmt=fmt)
             r = get_renderer(fmt, **(options or {}))
-            results[fmt] = r.render(doc, out_dir / f"{stem}.{r.extension}")
-        self.last_warnings = doc.warnings
+            results[fmt] = r.render(doc, out_dir / f"{name or doc.id}.{r.extension}")
+            warnings += [w for w in doc.warnings if w not in warnings]
+        self.last_warnings = warnings
         return results
 
     def render_bytes(

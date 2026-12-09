@@ -12,10 +12,9 @@ blocks:
       - { label: 목표 달성률, value: "{{ region.revenue / region.target }}", format: percent:1 }
       - { label: 고객 수, value: "{{ region.customers }}", format: number }
 
-  - type: text
-    when: "{{ region.revenue < region.target }}"     # 목표 미달일 때만 표시
-    tone: callout
-    text: "**목표 미달** — 목표 대비 {{ (region.target - region.revenue) | fmt('compact_ko') }} 부족합니다."
+  # 컴포넌트 include + 변수 전달 (목표 미달일 때만 표시됨)
+  - include: ../components/target_alert.yaml
+    with: { name: "{{ region.name }}", actual: "{{ region.revenue }}", target: "{{ region.target }}" }
 
   - type: chart
     width: 1/2
