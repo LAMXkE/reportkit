@@ -8,3 +8,4 @@ dist/
 .venv/
 out/
 *.print.html
+test_log.txt
