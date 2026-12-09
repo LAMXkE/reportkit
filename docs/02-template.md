@@ -4,6 +4,7 @@
 
 ```yaml
 report:          # 필수. 리포트 메타 정보
+formats:         # 허용하는 출력 포맷
 page_setup:      # 용지·여백·슬라이드 크기
 theme:           # 색·글꼴·크기
 header:          # 머리글
@@ -34,6 +35,18 @@ report:
   date: "{{ period.generated }}"
   logo: assets/logo.png
 ```
+
+## formats
+
+이 리포트에서 만들 수 있는 출력 포맷입니다. 생략하면 `html`, `pdf`, `docx`, `pptx`를 모두 허용합니다.
+
+```yaml
+formats: [pdf, docx]      # 이 리포트는 PDF·Word 로만 낸다
+```
+
+- 목록에 없는 포맷을 요청하면 오류가 나고, **아무 파일도 만들지 않습니다** (`-f pdf,pptx` 중 하나라도 막히면 전부 중단).
+- `-f all`과 포맷을 생략한 `render()`는 여기 적힌 포맷 전부를 만듭니다.
+- 페이지·블록 단위로 "이 포맷에서만 출력"을 정하는 방법은 [03. 페이지](03-pages.md#포맷별-페이지블록)에 있습니다.
 
 ## page_setup
 
@@ -125,7 +138,59 @@ pages:
 - 불러온 파일에는 페이지(블록) 하나를 적거나, 리스트로 여러 개를 적을 수 있습니다.
 - include 안에서 또 include를 할 수 있고, 순환 참조는 오류로 막힙니다.
 
-공통 블록(면책 문구 등)을 재사용하는 예:
+### 컴포넌트: include + with
+
+블록 묶음을 파일로 빼 두고, include할 때 `with`로 값을 넘기면 재사용 가능한 컴포넌트가 됩니다.
+
+```yaml
+# components/target_alert.yaml (블록 하나 또는 블록 리스트)
+type: text
+tone: callout
+with:
+  unit: compact_ko                  # 기본값
+when: "{{ actual < target }}"
+text: "**{{ name }} 목표 미달** — {{ (target - actual) | fmt(unit) }} 부족"
+```
+
+```yaml
+# pages/region.yaml
+id: region
+repeat: { over: regions, as: region }
+blocks:
+  - include: ../components/target_alert.yaml
+    with: { name: "{{ region.name }}", actual: "{{ region.revenue }}", target: "{{ region.target }}" }
+```
+
+- `with`의 값은 include한 곳의 데이터(위 예에서는 `region`)로 평가되고, 컴포넌트 안에서 그 이름으로 쓸 수 있습니다.
+- 컴포넌트 파일의 `with`는 기본값입니다. include 쪽 `with`와 **키 단위로 합쳐지고**, 같은 키는 include 쪽이 이깁니다.
+- 컴포넌트 파일이 블록 리스트면 모든 블록에 같은 `with`가 적용됩니다.
+- `with`의 값은 문자열 표현식 또는 일반 값(숫자, 리스트 등)입니다. 앞에 적은 변수를 뒤의 변수에서 참조할 수 있습니다.
+
+**같은 페이지 파일을 다른 값으로 여러 번** include할 때도 `with`를 씁니다. 이때 `id`는 겹치지 않게 덮어씁니다.
+
+```yaml
+pages:
+  - include: pages/section.yaml
+    id: east
+    with: { name: 동부, rows: "{{ east_rows }}" }
+  - include: pages/section.yaml
+    id: west
+    with: { name: 서부, rows: "{{ west_rows }}" }
+```
+
+```yaml
+# pages/section.yaml
+id: section
+title: "{{ name }} 현황"
+blocks:
+  - { type: table, data: rows }
+```
+
+같은 모양 페이지를 **데이터 개수만큼** 만들 때는 include 여러 번보다 [반복 페이지(repeat)](03-pages.md#반복-페이지-repeat)가 간단합니다.
+
+### 공통 블록 재사용
+
+면책 문구처럼 값이 필요 없는 블록은 `with` 없이 include합니다.
 
 ```yaml
 # blocks/disclaimer.yaml

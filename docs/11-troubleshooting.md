@@ -12,6 +12,7 @@
 | `페이지 id 중복` | 같은 id가 두 번 | include할 때 `id:`로 덮어쓰기 |
 | `pages 오버라이드에 없는 페이지 id` | `--on/--off`나 `_report.pages`의 오타 | 메시지에 나온 "있는 id" 목록 참고 |
 | `없는 프로필` | `--profile` 오타 | `profiles` 확인 |
+| `이 리포트는 pptx 출력을 허용하지 않습니다` | 템플릿 `formats`에 없는 포맷 요청 | `formats`에 추가하거나 다른 포맷 요청 |
 | `[page 'x' block #2 (chart)] 'montly' 값이 데이터에 없습니다` | strict 모드에서 데이터 키 오타 | 위치(페이지, 블록 번호) 확인. 선택 데이터는 `is defined` 사용 |
 | `표현식 오류 '...'` | Jinja 문법 오류 | 괄호, 따옴표, 필터 이름 확인 |
 | `pie/donut 차트는 series 가 1개여야 함` | | series 하나만 |
@@ -88,7 +89,7 @@ chcp 65001
 reportkit pages report.yaml -d data.json [같은 옵션]
 ```
 
-꺼진 페이지(`○`)라면 `enabled`, 프로필, `--off`, `_report.pages`, `when`을 이 순서로 확인하세요.
+꺼진 페이지(`○`)라면 `enabled`, 프로필, `--off`, `_report.pages`, `when`을 이 순서로 확인하세요. 특정 포맷에서만 빠진다면 `-f <포맷>`을 붙여 보고 페이지·블록의 `formats`를 확인하세요.
 
 **값이 비어서 나옴**
 

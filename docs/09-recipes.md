@@ -14,7 +14,7 @@
 | Variables (합계 등, `$V{}`) | 표 `total`, `sum_by` 필터, 또는 데이터에서 미리 계산 |
 | Print When Expression | `when` |
 | Group (그룹별 머리/꼬리) | 반복 페이지 (`repeat`) 또는 그룹별 리스트로 데이터 구성 |
-| Subreport | `include` (재사용) + `repeat` (데이터별 반복) |
+| Subreport | `include` + `with` (값을 넘기는 컴포넌트), `repeat` (데이터별 반복) |
 | Chart | `chart` 블록 |
 | Image | `image` 블록 (경로/base64) |
 | Styles / Templates (`.jrtx`) | 테마 (`themes/*.yaml`, `extends`) |
@@ -133,15 +133,41 @@ header:
 
 ## 슬라이드용 페이지 따로 두기
 
-문서용 페이지는 정보가 많고, 발표용은 간결해야 합니다. 같은 데이터로 페이지만 따로 만들고 프로필로 나눕니다.
+문서용 페이지는 정보가 많고, 발표용은 간결해야 합니다. 같은 데이터로 페이지만 따로 만들고 `formats`로 나눕니다.
 
 ```yaml
 pages:
   - include: pages/summary.yaml           # 문서용
+    formats: [pdf, docx, html]
   - include: slides/summary_slide.yaml    # 발표용: KPI 3개 + 차트 1개
-    enabled: false
-profiles:
-  deck: [cover, summary_slide]
+    formats: [pptx]
+```
+
+`reportkit render ... -f all` 한 번으로 PDF·Word에는 문서용, PPT에는 발표용 페이지가 들어갑니다.
+
+## 반복되는 블록 묶음을 컴포넌트로
+
+여러 페이지에 같은 모양(예: "KPI 카드 + 추이 차트")이 반복되면 컴포넌트로 뺍니다.
+
+```yaml
+# components/kpi_trend.yaml
+- type: metrics
+  items:
+    - { label: "{{ label }}", value: "{{ series[-1].value }}", format: "{{ unit }}" }
+- type: chart
+  chart: line
+  data: series
+  x: month
+  series: [{ field: value, label: "{{ label }}" }]
+  value_format: compact_ko
+```
+
+```yaml
+blocks:
+  - include: ../components/kpi_trend.yaml
+    with: { label: 매출, series: "{{ revenue_monthly }}", unit: compact_ko }
+  - include: ../components/kpi_trend.yaml
+    with: { label: 고객 수, series: "{{ customers_monthly }}", unit: number }
 ```
 
 ## 차트 색을 의미에 맞추기

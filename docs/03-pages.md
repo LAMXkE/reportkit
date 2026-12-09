@@ -7,6 +7,8 @@ subtitle: 2026년 11월 기준
 enabled: true               # 기본 출력 여부
 when: "{{ kpis }}"          # 데이터 조건
 repeat: { over: regions, as: region }   # 리스트 항목마다 한 페이지
+with: { unit: compact_ko }  # 이 페이지 안에서 쓸 변수 (02 문서의 컴포넌트 참고)
+formats: [pdf, docx]        # 이 포맷에서만 출력 (생략하면 전부)
 layout: default             # default | cover | toc
 toc_depth: 1                # layout: toc 일 때 1 또는 2
 header: true                # 이 페이지에 머리글 표시
@@ -26,7 +28,7 @@ blocks: []                  # 블록 목록 (04 문서)
 | 3 | 데이터 JSON의 `_report.pages` | `{"_report": {"pages": {"appendix": true}}}` |
 | 4 | 실행 옵션 | `--on appendix --off products`, `render(pages={"products": False})` |
 
-여기까지 켜진 페이지라도 **`when` 조건이 거짓이면 빠집니다.** 데이터가 없는 페이지가 빈 채로 나오지 않게 할 때 씁니다.
+여기까지 켜진 페이지라도 **`when` 조건이 거짓이면 빠지고**, 페이지의 `formats`에 지금 만드는 포맷이 없으면 빠집니다. 데이터가 없는 페이지가 빈 채로 나오지 않게 할 때 씁니다.
 
 ```yaml
 id: appendix
@@ -70,9 +72,35 @@ reportkit pages report.yaml -d data.json --profile executive --on appendix
 
 `●`는 출력, `○`는 제외, `x3`은 반복으로 3페이지가 나온다는 뜻입니다.
 
+## 포맷별 페이지·블록
+
+페이지와 블록에 `formats`를 적으면 그 포맷으로 출력할 때만 나옵니다.
+
+```yaml
+pages:
+  - include: pages/summary.yaml               # 모든 포맷
+  - include: pages/summary_slide.yaml         # 발표용 요약
+    formats: [pptx]
+  - include: pages/appendix.yaml              # 원자료 표는 문서에만
+    formats: [pdf, docx, html]
+```
+
+```yaml
+blocks:
+  - type: text
+    formats: [pdf, docx]                      # 각주는 문서에만
+    tone: muted
+    text: "출처: ERP 마감 데이터"
+```
+
+- 목차도 포맷별로 만들어집니다. PPTX 목차에는 PPTX에 나오는 페이지만 들어갑니다.
+- 표현식에서 `format` 변수로 지금 만드는 포맷을 알 수 있습니다: `when: "{{ format != 'pptx' }}"`, `"{{ '슬라이드' if format == 'pptx' else '문서' }}"`
+- 리포트 전체에서 허용하는 포맷은 최상위 [`formats`](02-template.md#formats)로 정합니다.
+- 미리 보기: `reportkit pages report.yaml -d data.json -f pptx`
+
 ## 반복 페이지 (repeat)
 
-리스트 항목마다 같은 모양의 페이지를 만듭니다. JasperReports의 그룹/서브리포트 대신 씁니다.
+리스트 항목마다 같은 모양의 페이지를 만듭니다. 지역별·부서별처럼 그룹마다 페이지를 나눌 때 씁니다.
 
 ```yaml
 id: region

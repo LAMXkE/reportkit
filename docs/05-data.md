@@ -41,6 +41,8 @@
 | `data` | 데이터 전체 (키 이름이 겹칠 때 `data.company`) |
 | `report` | `report.title`, `report.subtitle`, `report.author`, `report.date`, `report.id` (평가된 값) |
 | 반복 변수 | `repeat`의 `as` 이름 (예: `region`, `p`) |
+| `with` 변수 | 페이지·블록·컴포넌트의 `with`에 적은 이름 |
+| `format` | 지금 만드는 출력 포맷 (`html`, `pdf`, `docx`, `pptx`). 검사용 `build()`에서는 `null` |
 | `loop` | 반복 안에서 `index`, `index0`, `first`, `last`, `length` |
 | `row` | 표의 계산 컬럼(`columns[].value`) 안에서 현재 행 |
 

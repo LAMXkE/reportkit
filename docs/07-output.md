@@ -13,6 +13,21 @@
 | 편집 | 브라우저 | - | Word에서 자유롭게 | PowerPoint에서 자유롭게 |
 | 단일 파일 | 이미지·차트 모두 포함 | O | O | O |
 
+## 포맷 제한
+
+```yaml
+formats: [pdf, docx]          # report.yaml 최상위: 이 리포트가 허용하는 포맷
+```
+
+```yaml
+- include: pages/summary_slide.yaml
+  formats: [pptx]             # 페이지·블록: 이 포맷에서만 출력
+```
+
+- 허용하지 않는 포맷을 요청하면 `이 리포트는 pptx 출력을 허용하지 않습니다 (허용: pdf, docx)` 오류가 나고, 아무 파일도 만들지 않습니다.
+- `-f all` / `render(formats=None)`은 허용된 포맷 전부를 만듭니다.
+- 포맷마다 문서를 따로 계산하므로 목차·쪽 번호도 포맷별로 정확합니다.
+
 ## HTML
 
 - 이미지·차트·CSS가 모두 들어간 **파일 하나**입니다. 메일 첨부나 사내 포털 게시에 좋습니다.
@@ -79,17 +94,21 @@ ReportLab은 **TrueType(.ttf) 글꼴만** PDF에 넣을 수 있습니다. Noto S
 - 차트는 PowerPoint 네이티브 차트라서 **"데이터 편집"으로 값을 고칠 수 있습니다.** `compact_ko` 포맷은 Excel 서식으로 표현할 수 없어서 값을 억/만 단위로 나눠 넣고 단위를 서식에 붙입니다.
 - 목차 슬라이드의 항목을 클릭하면 해당 슬라이드로 이동합니다(슬라이드 쇼 모드).
 
-PPTX를 발표용으로 다듬으려면, 슬라이드용 페이지를 따로 만들고 프로필로 묶는 방법이 좋습니다.
+PPTX를 발표용으로 다듬으려면, 슬라이드용 페이지를 따로 만들고 `formats`로 나누는 방법이 좋습니다. 한 번 실행하면 포맷마다 맞는 페이지만 들어갑니다.
 
 ```yaml
-profiles:
-  deck: [cover, summary_slide, regions_slide]
-  document: [cover, toc, summary, products, region, appendix]
+pages:
+  - include: pages/cover.yaml
+  - include: pages/summary.yaml               # 문서용 (표·각주 많음)
+    formats: [pdf, docx, html]
+  - include: slides/summary.yaml              # 발표용 (KPI 3개 + 차트 1개)
+    formats: [pptx]
+  - include: pages/appendix.yaml
+    formats: [pdf, docx]
 ```
 
 ```bash
-reportkit render report.yaml -d data.json -f pptx --profile deck
-reportkit render report.yaml -d data.json -f pdf,docx --profile document
+reportkit render report.yaml -d data.json -f all
 ```
 
 ## 미리 보기 차이
