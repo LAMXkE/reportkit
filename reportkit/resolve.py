@@ -21,8 +21,15 @@ from .expr import Evaluator, ExpressionError
 from .formatting import format_value, to_number
 from .images import ImageData, ImageError, load_image, with_opacity
 from .ir import (
+    PAPER_MM,
     RKV,
     Document,
+    RBandFlex,
+    RBandImage,
+    RBandItem,
+    RBandSpacer,
+    RBandText,
+    RFlex,
     RBackground,
     RBand,
     TocEntry,
@@ -41,7 +48,7 @@ from .ir import (
     RText,
     Run,
 )
-from .layout import parse_width
+from .layout import parse_size
 from .theme import Theme
 
 
@@ -149,6 +156,27 @@ def _runs(s: str) -> list[Run]:
     return runs or [Run("")]
 
 
+def _legacy_band_items(left, center, right, logo, logo_pos, logo_h, color, size) -> list[RBandItem]:
+    """left/center/right/logo 방식을 flex 항목으로 바꾼다: [왼쪽 묶음 | 가운데 | 오른쪽 묶음] 3등분."""
+    logo_item = [RBandImage(image=logo, height_mm=logo_h)] if logo else []
+    text = lambda t, align: [RBandText(text=t, size_pt=size, color=color, align=align)] if t else []  # noqa: E731
+    left_items = (logo_item if logo_pos == "left" else []) + text(left, "left")
+    right_items = text(right, "right") + (logo_item if logo_pos == "right" else [])
+    return [
+        RBandFlex(grow=1, justify="start", gap=3, items=left_items),
+        RBandText(grow=1, text=center or "", size_pt=size, color=color, align="center"),
+        RBandFlex(grow=1, justify="end", gap=3, items=right_items),
+    ]
+
+
+def _walk(blocks: list[RBlock]):
+    """flex 안까지 포함해 블록을 문서 순서대로."""
+    for b in blocks:
+        yield b
+        if isinstance(b, RFlex):
+            yield from _walk(b.items)
+
+
 # --------------------------------------------------------------- 리졸버
 class Resolver:
     def __init__(self, tpl: S.Template, base_dir: Path, theme: Theme, strict: bool = False):
@@ -171,6 +199,7 @@ class Resolver:
             "kv": self._kv,
             "spacer": self._spacer,
             "divider": self._divider,
+            "flex": self._flex,
         }
 
     # ---- 진입점
@@ -254,22 +283,48 @@ class Resolver:
             loop = {"index": i + 1, "index0": i, "first": i == 0, "last": i == n - 1, "length": n}
             yield f"{page.id}-{i + 1}", {**ctx, page.repeat.as_: item, "loop": loop}
 
-    def _page(self, page: S.Page, pid: str, ctx: Ctx) -> RPage:
+    def _blocks(self, specs: list[Any], ctx: Ctx, where_prefix: str) -> list[RBlock]:
+        """블록 목록 해석 (페이지 본문과 flex 자식이 같이 쓴다)."""
         blocks: list[RBlock] = []
-        for i, b in enumerate(page.blocks):
-            where = f"page '{pid}' block #{i + 1} ({b.type}{' ' + b.id if b.id else ''})"
+        for i, b in enumerate(specs):
+            where = f"{where_prefix} block #{i + 1} ({b.type}{' ' + b.id if b.id else ''})"
             if not self._for_format(b.formats):
                 continue
             for bctx in self._block_contexts(b, ctx, where):
                 bctx = self._safe(lambda: self._with_vars(b.with_, bctx), where)
                 if not self._safe(lambda: self.ev.truthy(b.when, bctx), where):
                     continue
+                self._where = where  # flex 가 자식 위치를 오류 메시지에 쓰도록
                 rb = self._safe(lambda: self._block_fns[b.type](b, bctx), where)
                 if rb is None:
                     continue
-                rb.width = parse_width(b.width)
+                self._safe(lambda: self._apply_size(rb, b), where)
                 rb.id = b.id
                 blocks.append(rb)
+        return blocks
+
+    def _apply_size(self, rb: RBlock, b: Any) -> None:
+        rb.basis = parse_size(b.width)
+        rb.grow = b.grow
+        if rb.basis is None:
+            rb.width = 1.0
+        elif rb.basis.frac is not None:
+            rb.width = rb.basis.frac
+        else:  # mm → 본문 폭 대비 비율 (페이지 줄 배치용)
+            w, _ = PAPER_MM[self.tpl.page_setup.size]
+            if self.tpl.page_setup.orientation == "landscape":
+                w = PAPER_MM[self.tpl.page_setup.size][1]
+            content = w - 2 * self.tpl.page_setup.margin_mm
+            rb.width = min(1.0, rb.basis.mm / content)
+
+    def _flex(self, b: S.FlexBlock, ctx: Ctx) -> RFlex | None:
+        items = self._blocks(b.items, ctx, f"{self._where} >")
+        if not items:
+            return None
+        return RFlex(direction=b.direction, justify=b.justify, align=b.align, gap=b.gap, items=items)
+
+    def _page(self, page: S.Page, pid: str, ctx: Ctx) -> RPage:
+        blocks = self._blocks(page.blocks, ctx, f"page '{pid}'")
         return RPage(
             id=pid,
             source_id=page.id,
@@ -320,7 +375,7 @@ class Resolver:
                 continue
             entries.append(TocEntry(1, p.title, p.id, p.id))
             if depth >= 2:
-                for j, b in enumerate(p.blocks):
+                for j, b in enumerate(_walk(p.blocks)):
                     if isinstance(b, RHeading) and b.level <= 2:
                         b.anchor = f"{p.id}--h{j}"
                         entries.append(TocEntry(2, b.text, b.anchor, p.id))
@@ -366,22 +421,91 @@ class Resolver:
         font_size = (
             self._number(spec.font_size, ctx, f"{kind}.font_size") if spec.font_size is not None else None
         )
+        color = self.ev.text(spec.color, ctx) or ("#FFFFFF" if filled else t.colors.muted)
+        font_size = font_size or t.sizes.small - 0.5
+        logo = self._img(spec.logo, ctx)
+        logo_h = self._number(spec.logo_height_mm, ctx, f"{kind}.logo_height_mm", minimum=1)
+        left, center, right = (self.ev.text(x, ctx) for x in (spec.left, spec.center, spec.right))
+
+        if spec.items is not None:
+            items = self._band_items(spec.items, ctx, kind, color, font_size)
+            justify, align, gap = spec.justify, spec.align, spec.gap
+        else:
+            items = _legacy_band_items(
+                left, center, right, logo, spec.logo_position, logo_h, color, font_size
+            )
+            justify, align, gap = "start", "center", 3.0
         return RBand(
-            left=self.ev.text(spec.left, ctx),
-            center=self.ev.text(spec.center, ctx),
-            right=self.ev.text(spec.right, ctx),
-            logo=self._img(spec.logo, ctx),
+            items=items,
+            justify=justify,
+            align=align,
+            gap=gap,
+            padding_mm=None
+            if spec.padding_mm is None
+            else self._number(spec.padding_mm, ctx, f"{kind}.padding_mm", minimum=0),
+            left=left,
+            center=center,
+            right=right,
+            logo=logo,
             logo_position=spec.logo_position,
-            logo_height_mm=self._number(spec.logo_height_mm, ctx, f"{kind}.logo_height_mm", minimum=1),
+            logo_height_mm=logo_h,
             height_mm=self._number(spec.height_mm, ctx, f"{kind}.height_mm", minimum=3),
             background=background,
             image=image,
             image_fit=spec.image_fit,
-            color=self.ev.text(spec.color, ctx) or ("#FFFFFF" if filled else t.colors.muted),
-            font_size=font_size or t.sizes.small - 0.5,
+            color=color,
+            font_size=font_size,
             border=spec.border and not filled,
             show_on_cover=spec.show_on_cover,
         )
+
+    def _band_items(self, specs: list[Any], ctx: Ctx, where: str, color: str, size: float) -> list[RBandItem]:
+        out: list[RBandItem] = []
+        for i, it in enumerate(specs):
+            w = f"{where}.items[{i}]"
+            if not self._safe(lambda: self.ev.truthy(it.when, ctx), w):
+                continue
+            common = {"size": self._safe(lambda: parse_size(it.width), w)}
+            default_grow = 1.0 if it.type == "spacer" and it.width is None else 0.0
+            common["grow"] = it.grow if it.grow is not None else default_grow
+            if it.type == "text":
+                out.append(
+                    RBandText(
+                        text=self._safe(lambda: self.ev.text(it.text, ctx), w) or "",
+                        size_pt=size
+                        if it.size is None
+                        else self._number(it.size, ctx, f"{w}.size", minimum=1),
+                        bold=it.bold,
+                        color=self.ev.text(it.color, ctx) or color,
+                        align=it.align,
+                        **common,
+                    )
+                )
+            elif it.type == "image":
+                img = self._safe(lambda: self._img(it.src, ctx), w)
+                if img is None:
+                    continue
+                out.append(
+                    RBandImage(
+                        image=img,
+                        height_mm=self._number(it.height_mm, ctx, f"{w}.height_mm", minimum=1),
+                        **common,
+                    )
+                )
+            elif it.type == "spacer":
+                out.append(RBandSpacer(**common))
+            else:
+                out.append(
+                    RBandFlex(
+                        direction=it.direction,
+                        justify=it.justify,
+                        align=it.align,
+                        gap=it.gap,
+                        items=self._band_items(it.items, ctx, w, color, size),
+                        **common,
+                    )
+                )
+        return out
 
     def _background(self, spec: S.Background | str | None, ctx: Ctx) -> RBackground | None:
         if spec is None:

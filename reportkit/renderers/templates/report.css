@@ -29,8 +29,6 @@ body {
 @media screen and (max-width: 860px) {
   .mode-screen { padding: 0; }
   .mode-screen .page { width: 100%; min-height: auto; margin: 0 0 8px; padding: calc(var(--margin-top) + 2mm) 20px calc(var(--margin-bottom) + 2mm); }
-  .band { padding-left: 20px; padding-right: 20px; }
-  .band--border { left: 20px !important; right: 20px !important; }
   .row { flex-wrap: wrap; }
   .row > .cell { flex: 1 1 100% !important; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
@@ -41,21 +39,17 @@ body {
 .page__subtitle { margin: 1mm 0 0; color: var(--muted); }
 .page__body { flex: 1; }
 
-/* ---------- 머리글/바닥글 띠 (화면용. PDF 는 각 엔진이 그린다) ---------- */
-.band {
-  position: absolute; left: 0; right: 0;
-  display: flex; align-items: center; gap: 3mm;
-  padding: 0 var(--margin);
-  line-height: 1.2;
-}
+/* ---------- 머리글/바닥글 띠 (화면용) ----------
+   항목 위치는 band_layout 이 계산한 mm 좌표로 절대 배치한다 (PDF/PPTX 와 같은 위치). */
+.band { position: absolute; left: 0; right: 0; }
 .band--head { top: 0; }
 .band--foot { bottom: 0; }
-.band--border.band--head { border-bottom: 1px solid var(--border); left: var(--margin); right: var(--margin); padding: 0; }
-.band--border.band--foot { border-top: 1px solid var(--border); left: var(--margin); right: var(--margin); padding: 0; }
-.band > span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.band__c { text-align: center; }
-.band__r { text-align: right; }
-.band__logo { display: block; flex: none; }
+.band--border.band--head::after, .band--border.band--foot::before {
+  content: ""; position: absolute; left: var(--margin); right: var(--margin); border-top: 1px solid var(--border);
+}
+.band--border.band--head::after { bottom: 0; }
+.band--border.band--foot::before { top: 0; }
+.band__text, .band__img { position: absolute; display: block; white-space: nowrap; overflow: visible; }
 
 /* ---------- 목차 ---------- */
 .toc ol { list-style: none; margin: 0; padding: 0; }

@@ -16,17 +16,22 @@ from pathlib import Path
 from docx import Document as new_docx
 from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.style import WD_STYLE_TYPE
-from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Mm, Pt, RGBColor
 
+from ..band_layout import main_axis
 from ..charts import render_chart
 from ..images import ImageData, fit_image, solid
 from ..ir import (
     RKV,
     Document,
+    RBandFlex,
+    RBandImage,
+    RBandText,
+    RFlex,
     RChart,
     RDivider,
     RHeading,
@@ -36,7 +41,7 @@ from ..ir import (
     RTable,
     RText,
 )
-from ..layout import group_rows
+from ..layout import FlexItem, distribute, group_rows
 from ..theme import Theme
 from . import Renderer
 
@@ -310,6 +315,28 @@ def _anchor_picture(
     inline.getparent().replace(inline, anchor)
 
 
+def _table_indent(table, inches: float) -> None:
+    tblpr = table._tbl.tblPr
+    el = OxmlElement("w:tblInd")
+    el.set(qn("w:w"), str(int(inches * 1440)))
+    el.set(qn("w:type"), "dxa")
+    tblpr.append(el)
+
+
+def _table_border(table, side: str, color: str, size: int = 4) -> None:
+    tblpr = table._tbl.tblPr
+    borders = tblpr.find(qn("w:tblBorders"))
+    if borders is None:
+        borders = OxmlElement("w:tblBorders")
+        tblpr.append(borders)
+    el = borders.find(qn(f"w:{side}"))
+    if el is None:
+        el = OxmlElement(f"w:{side}")
+        borders.append(el)
+    for k, v in (("w:val", "single"), ("w:sz", str(size)), ("w:space", "0"), ("w:color", _hex(color))):
+        el.set(qn(k), v)
+
+
 def _renumber_drawings(d) -> None:
     """본문/머리글/바닥글 전체에서 그림 id 가 겹치지 않게 다시 매긴다 (Word 경고 방지)."""
     parts = [d.part] + [
@@ -463,32 +490,28 @@ class DocxRenderer(Renderer):
                 p._p.getparent().remove(p._p)
             para = part.paragraphs[0]
             if has and band:
-                self._band(para, band, where)
+                self._band(part, para, band, where)
             # 페이지 배경은 머리글에 '텍스트 뒤' 이미지로 넣는다 (Word 에서 페이지 배경 이미지를 넣는 표준 방법)
             if where == "head" and page.background:
                 self._page_background(para, page.background)
 
-    def _band(self, para, band, where: str) -> None:
+    def _band(self, part, para, band, where: str) -> None:
+        """머리글/바닥글. Word 는 좌표 배치가 어려우므로 표로 그리되, 칸 너비는 다른 포맷과 같은
+        flex 계산(band_layout)을 쓴다. 표 행 높이를 띠 높이로 고정해 띠 안에 정확히 들어가게 한다."""
         t = self.theme
         w_mm, h_mm = self.doc.paper_mm
-        content_w = Inches(self.content_w)
-        pf = para.paragraph_format
-        pf.space_after = Pt(0)
-        pf.space_before = Pt(0)
-        tabs = pf.tab_stops
-        for pos in (Inches(3.25), Inches(6.5), Inches(3), Inches(6)):  # Header/Footer 스타일 기본 탭 제거
-            tabs.add_tab_stop(pos, WD_TAB_ALIGNMENT.CLEAR)
-        tabs.add_tab_stop(int(content_w / 2), WD_TAB_ALIGNMENT.CENTER)
-        tabs.add_tab_stop(content_w, WD_TAB_ALIGNMENT.RIGHT)
-
-        # 띠 안에서 글자가 세로 가운데 오도록 머리글/바닥글 거리 계산
-        line_mm = max(band.font_size * 1.25 * 25.4 / 72, band.logo_height_mm if band.logo else 0)
-        dist = Mm(max(1.5, (band.height_mm - line_mm) / 2))
+        margin = self.doc.setup.margin_mm
+        pad = margin if band.padding_mm is None else band.padding_mm
         sec = self.d.sections[-1]
         if where == "head":
-            sec.header_distance = dist
+            sec.header_distance = Mm(0)
         else:
-            sec.footer_distance = dist
+            sec.footer_distance = Mm(0)
+
+        # 앵커 그림을 담는 문단은 거의 높이가 없게
+        pf = para.paragraph_format
+        pf.space_after = pf.space_before = Pt(0)
+        pf.line_spacing = Pt(1)
 
         if band.filled:
             bg = band.image or solid(band.background or t.colors.primary)
@@ -496,37 +519,93 @@ class DocxRenderer(Renderer):
             placed = fit_image(bg, box_w, box_h, band.image_fit if band.image else "stretch")
             y = 0 if where == "head" else h_mm / 25.4 - box_h
             _anchor_picture(para.add_run(), placed.image, placed.x, y + placed.y, placed.w, placed.h)
-        elif band.border:
-            _para_border(para, "bottom" if where == "head" else "top", t.colors.border)
 
-        left, center, right = band.left or "", band.center or "", band.right or ""
-        if band.logo and band.logo_position == "left":
-            self._logo(para, band)
-            left = ("  " + left) if left else ""
-        self._tokens(para, left, band)
-        self._tokens(para, "\t" + center, band)
-        self._tokens(para, "\t" + right, band)
-        if band.logo and band.logo_position == "right":
-            if right:
-                self._tokens(para, "  ", band)
-            self._logo(para, band)
+        inner_w = w_mm - 2 * pad
+        tbl = self._band_row(part, band.items, inner_w, band.height_mm, band.gap, band.justify, band.align)
+        if pad != margin:
+            _table_indent(tbl, (pad - margin) / 25.4)
+        if band.border:
+            _table_border(tbl, "bottom" if where == "head" else "top", t.colors.border)
+        para._p.addprevious(tbl._tbl)  # 표를 앞에, 앵커 문단(높이 거의 0)은 뒤에
 
-    def _logo(self, para, band) -> None:
-        h = band.logo_height_mm / 25.4
-        run = para.add_run()
-        run.add_picture(band.logo.stream(), width=Inches(h * band.logo.aspect), height=Inches(h))
-        _baseline_center(run, band)
+    def _band_row(
+        self, container, items, width_mm: float, height_mm: float | None, gap: float, justify: str, align: str
+    ):
+        """flex row → 1행 표. 남는 공간(justify)은 빈 칸으로 채운다."""
+        spans = main_axis(items, width_mm, gap, justify, True, 1, 1)
+        cols: list[tuple[float, object | None]] = []
+        pos = 0.0
+        for it, (start, size) in zip(items, spans, strict=True):
+            if start - pos > 0.05:
+                cols.append((start - pos, None))  # gap/justify 여백
+            cols.append((max(size, 0.5), it))
+            pos = start + size
+        if width_mm - pos > 0.05:
+            cols.append((width_mm - pos, None))
+        if not cols:
+            cols = [(width_mm, None)]
+        tbl = (
+            container.add_table(rows=1, cols=len(cols), width=Mm(width_mm))
+            if hasattr(container, "is_linked_to_previous")
+            else container.add_table(rows=1, cols=len(cols))
+        )
+        _table_no_borders(tbl)
+        _table_cell_margins(tbl, 0, 0, 0, 0)
+        _fixed_widths(tbl, [w / 25.4 for w, _ in cols])
+        row = tbl.rows[0]
+        if height_mm:
+            row.height = Mm(height_mm)
+            row.height_rule = WD_ROW_HEIGHT_RULE.EXACTLY
+        valign = {"start": WD_CELL_VERTICAL_ALIGNMENT.TOP, "end": WD_CELL_VERTICAL_ALIGNMENT.BOTTOM}.get(
+            align, WD_CELL_VERTICAL_ALIGNMENT.CENTER
+        )
+        for cell, (w, it) in zip(row.cells, cols, strict=True):
+            cell.vertical_alignment = valign
+            p = cell.paragraphs[0]
+            p.paragraph_format.space_after = Pt(0)
+            if it is not None:
+                self._band_item(cell, it, w, valign)
+            self._tidy_cell(cell)
+        return tbl
 
-    def _tokens(self, para, text: str, band) -> None:
-        """{page}, {pages} 를 Word 필드(PAGE, NUMPAGES)로 바꿔 넣는다."""
-        for part in re.split(r"(\{page\}|\{pages\})", text):
-            if not part:
-                continue
-            if part in ("{page}", "{pages}"):
-                run = self._run(para, "", size=band.font_size, color=band.color)
-                _field_run(para, run, "PAGE" if part == "{page}" else "NUMPAGES")
+    def _band_item(self, cell, it, width_mm: float, valign) -> None:
+        if isinstance(it, RBandText):
+            p = cell.add_paragraph()
+            p.paragraph_format.space_after = Pt(0)
+            p.alignment = ALIGN[it.align]
+            self._tokens(p, it.text, it.size_pt, it.color, it.bold)
+        elif isinstance(it, RBandImage):
+            p = cell.add_paragraph()
+            p.paragraph_format.space_after = Pt(0)
+            h = it.height_mm
+            w = h * it.image.aspect
+            if w > width_mm:
+                w, h = width_mm, width_mm / it.image.aspect
+            p.add_run().add_picture(it.image.stream(), width=Mm(w), height=Mm(h))
+        elif isinstance(it, RBandFlex):
+            if it.direction == "row":
+                self._band_row(cell, it.items, width_mm, None, it.gap, it.justify, it.align)
             else:
-                self._run(para, part, size=band.font_size, color=band.color)
+                for child in it.items:  # 세로 배치: 문단을 차례로 (가로 정렬은 align)
+                    if isinstance(child, RBandText):
+                        child = RBandText(
+                            **{
+                                **child.__dict__,
+                                "align": {"start": "left", "center": "center", "end": "right"}[it.align],
+                            }
+                        )
+                    self._band_item(cell, child, width_mm, valign)
+
+    def _tokens(self, para, text: str, size: float, color: str, bold: bool = False) -> None:
+        """{page}, {pages} 를 Word 필드(PAGE, NUMPAGES)로 바꿔 넣는다."""
+        for piece in re.split(r"(\{page\}|\{pages\})", text):
+            if not piece:
+                continue
+            if piece in ("{page}", "{pages}"):
+                run = self._run(para, "", size=size, color=color, bold=bold)
+                _field_run(para, run, "PAGE" if piece == "{page}" else "NUMPAGES")
+            else:
+                self._run(para, piece, size=size, color=color, bold=bold)
 
     def _page_background(self, para, bg) -> None:
         w_in, h_in = (x / 25.4 for x in self.doc.paper_mm)
@@ -799,6 +878,58 @@ class DocxRenderer(Renderer):
                 label, value = b.items[i]
                 self._run(lc.paragraphs[0], label, size=t.sizes.small, bold=True, color=t.colors.muted)
                 self._run(vc.paragraphs[0], value, size=t.sizes.small)
+
+    def _block_flex(self, b: RFlex, c, width: float) -> None:
+        gap_in = b.gap / 25.4
+        if b.direction == "row":
+            items = [
+                FlexItem(
+                    fixed=ch.basis.resolve(width * 25.4) / 25.4 if ch.basis else None, grow=b.child_grow(ch)
+                )
+                for ch in b.items
+            ]
+            spans = distribute(width, gap_in, items, b.justify)
+            cols: list[tuple[float, object | None]] = []
+            pos = 0.0
+            for child, (start, size) in zip(b.items, spans, strict=True):
+                if start - pos > 0.005:
+                    cols.append((start - pos, None))
+                cols.append((size, child))
+                pos = start + size
+            if width - pos > 0.005:
+                cols.append((width - pos, None))
+            tbl = c.add_table(rows=1, cols=len(cols))
+            _table_no_borders(tbl)
+            _table_cell_margins(tbl, 0, 0, 0, 0)
+            _fixed_widths(tbl, [w for w, _ in cols])
+            valign = {
+                "center": WD_CELL_VERTICAL_ALIGNMENT.CENTER,
+                "end": WD_CELL_VERTICAL_ALIGNMENT.BOTTOM,
+            }.get(b.align, WD_CELL_VERTICAL_ALIGNMENT.TOP)
+            for cell, (w, child) in zip(tbl.rows[0].cells, cols, strict=True):
+                cell.vertical_alignment = valign
+                if child is not None:
+                    self.dispatch(child, cell, w)
+                self._tidy_cell(cell)
+            return
+        for i, child in enumerate(b.items):
+            if i:
+                sp = c.add_paragraph()
+                sp.paragraph_format.space_after = Pt(0)
+                sp.paragraph_format.line_spacing = Pt(max(1, b.gap * 72 / 25.4))
+            cw = min(child.basis.resolve(width * 25.4) / 25.4, width) if child.basis else width
+            if cw < width - 0.005:  # 좁은 자식은 1칸 표로 감싸 가로 정렬
+                box = c.add_table(rows=1, cols=1)
+                _table_no_borders(box)
+                _table_cell_margins(box, 0, 0, 0, 0)
+                _fixed_widths(box, [cw])
+                box.alignment = {"center": WD_TABLE_ALIGNMENT.CENTER, "end": WD_TABLE_ALIGNMENT.RIGHT}.get(
+                    b.align, WD_TABLE_ALIGNMENT.LEFT
+                )
+                self.dispatch(child, box.cell(0, 0), cw)
+                self._tidy_cell(box.cell(0, 0))
+            else:
+                self.dispatch(child, c, cw)
 
     def _block_spacer(self, b: RSpacer, c, width: float) -> None:
         p = c.add_paragraph()

@@ -13,6 +13,7 @@
 | [`kv`](#kv) | 항목-값 목록 |
 | [`spacer`](#spacer) | 빈 공간 |
 | [`divider`](#divider) | 구분선 |
+| [`flex`](#flex) | 자식 블록을 가로·세로로 배치하는 컨테이너 (CSS flex) |
 
 ## 공통 옵션
 
@@ -20,7 +21,8 @@
 
 | 키 | 기본값 | 설명 |
 |---|---|---|
-| `width` | `1` | 한 줄에서 차지하는 비율: `1`, `0.5`, `"1/2"`, `"2/3"`, `"40%"` |
+| `width` | `1` | 비율 `1`, `0.5`, `"1/2"`, `"40%"` 또는 길이 `"60mm"`. 페이지에서는 한 줄 차지 비율, flex 안에서는 고정 크기 |
+| `grow` | | flex 안에서 남는 공간을 나눠 갖는 비율 (CSS `flex-grow`). width가 없으면 기본 1 |
 | `when` | | 조건식. 거짓이면 이 블록을 출력하지 않음 |
 | `repeat` | | `{ over: 리스트, as: 이름 }` 리스트 항목마다 블록을 하나씩 생성 |
 | `with` | | 이 블록 안에서 쓸 변수 (`{ name: "{{ region.name }}" }`). include 컴포넌트에 값을 넘길 때 ([02](02-template.md#컴포넌트-include--with)) |
@@ -268,3 +270,51 @@ KPI 카드입니다. 항목을 YAML에 직접 적거나, 데이터 리스트를 
 ```yaml
 - { type: divider }
 ```
+
+## flex
+
+자식 블록을 CSS flex처럼 배치하는 컨테이너입니다. 페이지 기본 배치(`width` 합이 1이 될 때까지 한 줄)로는 어려운 구성에 씁니다: 고정 폭 + 나머지, 양 끝 정렬, 세로로 쌓은 묶음을 옆에 두기 등.
+
+```yaml
+- type: flex
+  direction: row          # row(가로) | column(세로)
+  justify: start          # start | center | end | between | around  (주축 배치)
+  align: stretch          # start | center | end | stretch          (교차축 정렬)
+  gap: 4                  # 자식 사이 간격 (mm)
+  items:
+    - type: flex          # 중첩 가능: 왼쪽 60mm 에 KPI 두 개를 세로로
+      direction: column
+      width: 60mm
+      gap: 3
+      items:
+        - { type: metrics, items: [{ label: 매출, value: "{{ revenue }}", format: compact_ko }] }
+        - { type: metrics, items: [{ label: 이익률, value: "{{ margin }}", format: percent:1 }] }
+    - type: chart         # 나머지 폭 전부
+      grow: 1
+      chart: line
+      data: monthly
+      x: month
+      series: [{ field: revenue }]
+```
+
+**자식 크기 규칙 (row)**
+
+| 자식에 적은 것 | 크기 |
+|---|---|
+| `width: 60mm` / `width: 1/3` | 고정 (부모 폭 대비 비율 또는 mm) |
+| `grow: 2` | 남는 폭을 grow 비율로 나눔 |
+| 둘 다 없음 | `grow: 1` |
+
+- 모든 자식이 고정 폭이고 공간이 남으면 `justify`로 배치합니다 (`between`: 양 끝, `center`: 가운데, `around`: 고르게).
+- 넘치면 고정되지 않은 자식부터 비율대로 줄입니다.
+- `align`은 row에서는 세로 정렬, column에서는 폭이 지정된 자식의 가로 위치입니다.
+- column의 `justify`는 PPTX(슬라이드 높이가 정해져 있음)에서만 효과가 있습니다. 문서(PDF·DOCX·HTML)는 위에서 아래로 흐르므로 위부터 쌓습니다.
+- 자식에도 `when`, `repeat`, `with`, `formats`, include를 쓸 수 있습니다.
+
+| 포맷 | 구현 |
+|---|---|
+| HTML | CSS flex |
+| PDF / DOCX | 계산한 폭의 테두리 없는 표 (남는 공간은 빈 칸) |
+| PPTX | 계산한 좌표에 직접 배치 |
+
+PDF·DOCX·PPTX는 같은 계산 함수(`layout.distribute`)를 쓰므로 폭이 같게 나옵니다. 예시는 `examples/block_catalog`의 "flex" 페이지에 있습니다.

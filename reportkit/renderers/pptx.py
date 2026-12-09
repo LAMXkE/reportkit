@@ -28,6 +28,7 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
+from ..band_layout import PImage, layout_band
 from ..formatting import chart_scale
 from ..images import fit_image
 from ..ir import (
@@ -36,6 +37,7 @@ from ..ir import (
     RBlock,
     RChart,
     RDivider,
+    RFlex,
     RHeading,
     RImage,
     RMetrics,
@@ -44,7 +46,7 @@ from ..ir import (
     RTable,
     RText,
 )
-from ..layout import group_rows
+from ..layout import FlexItem, cross, distribute, group_rows
 from ..theme import Theme
 from . import Renderer
 
@@ -191,6 +193,24 @@ class PptxRenderer(Renderer):
         if isinstance(b, RKV):
             h = math.ceil(len(b.items) / b.columns) * 0.34
             return Sized(b, h, h, False)
+        if isinstance(b, RFlex):
+            gap = b.gap / 25.4
+            if b.direction == "row":
+                spans = self._flex_spans(b, width)
+                kids = [self._measure(c, w) for c, (_, w) in zip(b.items, spans, strict=True)]
+                return Sized(
+                    b, max(k.min_h for k in kids), max(k.pref_h for k in kids), any(k.flexible for k in kids)
+                )
+            kids = [
+                self._measure(c, c.basis.resolve(width * 25.4) / 25.4 if c.basis else width) for c in b.items
+            ]
+            gaps = gap * (len(kids) - 1)
+            return Sized(
+                b,
+                sum(k.min_h for k in kids) + gaps,
+                sum(k.pref_h for k in kids) + gaps,
+                any(k.flexible for k in kids),
+            )
         if isinstance(b, RSpacer):
             return Sized(b, b.size, b.size, False)
         if isinstance(b, RDivider):
@@ -333,32 +353,21 @@ class PptxRenderer(Renderer):
             line.line.color.rgb = _rgb(self.theme.colors.border)
             line.line.width = Pt(0.75)
 
-        x0, x1 = PAD_X, self.sw - PAD_X
-        if band.logo:
-            lh = band.logo_height_mm / 25.4
-            lw = lh * band.logo.aspect
-            lx = x0 if band.logo_position == "left" else x1 - lw
-            slide.shapes.add_picture(
-                band.logo.stream(), Inches(lx), Inches(y + (h - lh) / 2), Inches(lw), Inches(lh)
-            )
-            if band.logo_position == "left":
-                x0 += lw + 0.12
-            else:
-                x1 -= lw + 0.12
-        left, center, right = band.texts(n, total)
-        size = band.font_size + 1
-        for text, align, bx, bw in (
-            (left, PP_ALIGN.LEFT, x0, (x1 - x0) / 2),
-            (center, PP_ALIGN.CENTER, self.sw / 2 - 2.5, 5.0),
-            (right, PP_ALIGN.RIGHT, x0 + (x1 - x0) / 2, (x1 - x0) / 2),
-        ):
-            if not text:
+        # flex 배치 결과(mm, 띠 왼쪽 위 기준)를 슬라이드 좌표(인치)로 옮겨 그린다
+        for p in layout_band(band, self.sw * 25.4, PAD_X * 25.4, n, total):
+            px, py, pw, ph = p.x / 25.4, y + p.y / 25.4, p.w / 25.4, p.h / 25.4
+            if isinstance(p, PImage):
+                slide.shapes.add_picture(p.image.stream(), Inches(px), Inches(py), Inches(pw), Inches(ph))
                 continue
-            tb = self._textbox(slide, Box(bx, y, bw, h))
-            tb.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
-            p = tb.text_frame.paragraphs[0]
-            p.alignment = align
-            self._para(p, text, size=size, color=band.color)
+            if not p.text:
+                continue
+            tb = self._textbox(slide, Box(px, py, max(pw, 0.05), max(ph, 0.05)))
+            tf = tb.text_frame
+            tf.word_wrap = False
+            tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+            para = tf.paragraphs[0]
+            para.alignment = ALIGN.get(p.align, PP_ALIGN.LEFT)
+            self._para(para, p.text, size=p.size_pt, bold=p.bold, color=p.color)
 
     def _toc(self, slide, page: RPage) -> list[tuple[object, str]]:
         """목차 슬라이드. (항목 도형, 대상 페이지 id) 목록을 돌려주면 render() 가 링크와 번호를 채운다."""
@@ -844,6 +853,34 @@ class PptxRenderer(Renderer):
             p = tb.text_frame.paragraphs[0]
             p.alignment = ALIGN.get(b.align, PP_ALIGN.CENTER)
             self._para(p, b.caption, size=self.theme.sizes.small, color=self.theme.colors.muted)
+
+    def _flex_spans(self, b: RFlex, width: float) -> list[tuple[float, float]]:
+        items = [
+            FlexItem(fixed=c.basis.resolve(width * 25.4) / 25.4 if c.basis else None, grow=b.child_grow(c))
+            for c in b.items
+        ]
+        return distribute(width, b.gap / 25.4, items, b.justify)
+
+    def _block_flex(self, b: RFlex, slide, box: Box) -> None:
+        if b.direction == "row":
+            for child, (start, size) in zip(b.items, self._flex_spans(b, box.w), strict=True):
+                s = self._measure(child, size)
+                h = box.h if (s.flexible or b.align == "stretch") else min(s.pref_h, box.h)
+                off, h = cross(box.h, h, "start" if b.align == "stretch" else b.align)
+                self.dispatch(child, slide, Box(box.x + start, box.y + off, size, h))
+            return
+        # column: 늘어날 수 있는 자식(차트·이미지)이 남는 높이를 나눠 갖고, 나머지는 justify 로 배치
+        gap = b.gap / 25.4
+        widths = [min(c.basis.resolve(box.w * 25.4) / 25.4, box.w) if c.basis else box.w for c in b.items]
+        kids = [self._measure(c, w) for c, w in zip(b.items, widths, strict=True)]
+        fixed = sum(k.pref_h for k in kids if not k.flexible)
+        flex_pref = sum(k.pref_h for k in kids if k.flexible) or 1
+        leftover = box.h - fixed - gap * (len(kids) - 1)
+        heights = [max(k.min_h, leftover * k.pref_h / flex_pref) if k.flexible else k.pref_h for k in kids]
+        spans = distribute(box.h, gap, [FlexItem(fixed=h, grow=0) for h in heights], b.justify)
+        for child, k, cw, (start, h) in zip(b.items, kids, widths, spans, strict=True):
+            off, cw = cross(box.w, cw, "start" if b.align == "stretch" else b.align)
+            self.dispatch(child, slide, Box(box.x + off, box.y + start, cw, h))
 
     def _block_spacer(self, b: RSpacer, slide, box: Box) -> None:
         return None

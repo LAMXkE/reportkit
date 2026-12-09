@@ -37,6 +37,7 @@ from reportlab.platypus import (
 )
 from reportlab.platypus.tableofcontents import TableOfContents
 
+from ..band_layout import PImage, layout_band
 from ..charts import render_chart
 from ..images import fit_image
 from ..ir import (
@@ -46,6 +47,7 @@ from ..ir import (
     RBand,
     RChart,
     RDivider,
+    RFlex,
     RHeading,
     RImage,
     RMetrics,
@@ -54,7 +56,7 @@ from ..ir import (
     RTable,
     RText,
 )
-from ..layout import group_rows
+from ..layout import FlexItem, distribute, group_rows
 from ..theme import Theme
 from . import Renderer
 from .pdf_fonts import register_fonts
@@ -333,27 +335,25 @@ class ReportLabPdfRenderer(Renderer):
             ly = y + 1.5 if where == "head" else y + h - 1.5
             canv.line(margin, ly, self.pw - margin, ly)
 
-        x0, x1 = margin, self.pw - margin
-        if band.logo:
-            lh = band.logo_height_mm * mm
-            lw = lh * band.logo.aspect
-            lx = x0 if band.logo_position == "left" else x1 - lw
-            self._draw_image(canv, band.logo, lx, y + (h - lh) / 2, lw, lh)
-            if band.logo_position == "left":
-                x0 += lw + 3 * mm
+        # flex 배치 결과(mm, 띠 왼쪽 위 기준)를 그대로 그린다
+        top = y + h  # PDF 좌표는 아래가 0
+        for p in layout_band(band, self.pw / mm, self.doc.setup.margin_mm, n, total):
+            px, pw_, ph_ = p.x * mm, p.w * mm, p.h * mm
+            py = top - (p.y * mm) - ph_
+            if isinstance(p, PImage):
+                self._draw_image(canv, p.image, px, py, pw_, ph_)
+                continue
+            if not p.text:
+                continue
+            canv.setFont(self.fonts.bold if p.bold else self.fonts.regular, p.size_pt)
+            canv.setFillColor(_c(p.color))
+            base = py + ph_ / 2 - p.size_pt * 0.35
+            if p.align == "center":
+                canv.drawCentredString(px + pw_ / 2, base, p.text)
+            elif p.align == "right":
+                canv.drawRightString(px + pw_, base, p.text)
             else:
-                x1 -= lw + 3 * mm
-
-        left, center, right = band.texts(n, total)
-        canv.setFont(self.fonts.regular, band.font_size)
-        canv.setFillColor(_c(band.color))
-        base = y + h / 2 - band.font_size * 0.35
-        if left:
-            canv.drawString(x0, base, left)
-        if center:
-            canv.drawCentredString(self.pw / 2, base, center)
-        if right:
-            canv.drawRightString(x1, base, right)
+                canv.drawString(px, base, p.text)
         canv.restoreState()
 
     def _draw_cover_decor(self, canv: Canvas, page: RPage) -> None:
@@ -679,6 +679,49 @@ class ReportLabPdfRenderer(Renderer):
             cmds.append(("BACKGROUND", (c * 2, 0), (c * 2, -1), _c(t.colors.surface)))
         tbl.setStyle(TableStyle(cmds))
         return [tbl]
+
+    def _block_flex(self, b: RFlex, width: float, toc_targets: set[str]) -> list[Flowable]:
+        gap = b.gap * mm
+        if b.direction == "row":
+            items = [
+                FlexItem(fixed=c.basis.resolve(width / mm) * mm if c.basis else None, grow=b.child_grow(c))
+                for c in b.items
+            ]
+            spans = distribute(width, gap, items, b.justify)
+            cols: list[tuple[float, list[Flowable] | str]] = []
+            pos = 0.0
+            for child, (start, size) in zip(b.items, spans, strict=True):
+                if start - pos > 0.1:
+                    cols.append((start - pos, ""))  # gap / justify 여백 칸
+                cols.append((size, _unwrap(self.dispatch(child, size, toc_targets))))
+                pos = start + size
+            if width - pos > 0.1:
+                cols.append((width - pos, ""))
+            t = Table([[c for _, c in cols]], colWidths=[w for w, _ in cols], hAlign="LEFT")
+            valign = {"center": "MIDDLE", "end": "BOTTOM"}.get(b.align, "TOP")
+            t.setStyle(
+                TableStyle(
+                    [("VALIGN", (0, 0), (-1, -1), valign)]
+                    + [
+                        (k, (0, 0), (-1, -1), 0)
+                        for k in ("LEFTPADDING", "RIGHTPADDING", "TOPPADDING", "BOTTOMPADDING")
+                    ]
+                )
+            )
+            return [t]
+        # column: 위에서 아래로. width 가 있는 자식은 align 에 따라 가로 위치를 정한다
+        out: list[Flowable] = []
+        for i, child in enumerate(b.items):
+            if i:
+                out.append(Spacer(1, gap))
+            cw = child.basis.resolve(width / mm) * mm if child.basis else width
+            flows = self.dispatch(child, min(cw, width), toc_targets)
+            if cw < width - 0.1:
+                box = self._layout_table([_unwrap(flows)], [cw])
+                box.hAlign = {"center": "CENTER", "end": "RIGHT"}.get(b.align, "LEFT")
+                flows = [box]
+            out += flows
+        return out
 
     def _block_spacer(self, b: RSpacer, width: float, _: set[str]) -> list[Flowable]:
         return [Spacer(1, b.size * inch)]

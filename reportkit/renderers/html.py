@@ -12,9 +12,10 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
+from ..band_layout import layout_band
 from ..charts import render_chart
-from ..ir import Document, Paragraph, RBackground, RBand, RChart, RImage
-from ..layout import group_rows
+from ..ir import Document, Paragraph, RBackground, RBand, RChart, RFlex, RImage
+from ..layout import FlexItem, distribute, group_rows
 from . import Renderer
 
 TEMPLATE_DIR = Path(__file__).parent / "templates"
@@ -44,8 +45,39 @@ class HtmlRenderer(Renderer):
     def to_string(self, doc: Document) -> str:
         cw = doc.content_width_in
 
+        # 차트 SVG 는 그려질 실제 폭으로 만들어야 글자 크기가 맞는다 → flex 자식 폭을 미리 계산
+        widths: dict[int, float] = {}
+
+        def assign(blocks, avail: float) -> None:
+            for b in blocks:
+                w = avail * b.width if avail == cw else avail
+                widths.setdefault(id(b), w)
+                if isinstance(b, RFlex):
+                    if b.direction == "row":
+                        items = [
+                            FlexItem(
+                                fixed=c.basis.resolve(w * 25.4) / 25.4 if c.basis else None,
+                                grow=b.child_grow(c),
+                            )
+                            for c in b.items
+                        ]
+                        for c, (_, size) in zip(
+                            b.items, distribute(w, b.gap / 25.4, items, b.justify), strict=True
+                        ):
+                            widths[id(c)] = size
+                            assign([c], size)
+                    else:
+                        for c in b.items:
+                            cw_ = min(c.basis.resolve(w * 25.4) / 25.4, w) if c.basis else w
+                            widths[id(c)] = cw_
+                            assign([c], cw_)
+
+        for page in doc.pages:
+            assign(page.blocks, cw)
+
         def chart_svg(ch: RChart) -> Markup:
-            return Markup(render_chart(ch, doc.theme, width_in=cw * ch.width, fmt="svg").decode("utf-8"))
+            width = widths.get(id(ch), cw * ch.width)
+            return Markup(render_chart(ch, doc.theme, width_in=width, fmt="svg").decode("utf-8"))
 
         def image_uri(img: RImage) -> str:
             return img.image.data_uri()
@@ -64,8 +96,43 @@ class HtmlRenderer(Renderer):
                 )
             return " ".join(parts)
 
+        def band_prims(band: RBand, n: int, total: int):
+            return layout_band(band, doc.paper_mm[0], doc.setup.margin_mm, n, total)
+
         def band_css(band: RBand) -> str:
             return bg_css(RBackground(image=band.image, color=band.background, fit=band.image_fit))
+
+        justify_css = {
+            "start": "flex-start",
+            "center": "center",
+            "end": "flex-end",
+            "between": "space-between",
+            "around": "space-around",
+        }
+        align_css = {"start": "flex-start", "center": "center", "end": "flex-end", "stretch": "stretch"}
+
+        def flex_css(flex: RFlex) -> str:
+            return (
+                f"display: flex; flex-direction: {flex.direction}; "
+                f"justify-content: {justify_css[flex.justify]}; align-items: {align_css[flex.align]}; "
+                f"gap: {flex.gap}mm"
+            )
+
+        def flex_item_css(flex: RFlex, child) -> str:
+            size = child.basis
+            basis = None
+            if size is not None:
+                basis = f"{size.mm:g}mm" if size.mm is not None else f"{size.frac * 100:.4g}%"
+            if flex.direction == "row":
+                grow = flex.child_grow(child)
+                return f"flex: {grow:g} 1 {basis or '0'}; min-width: 0"
+            return (
+                f"width: {basis}; max-width: 100%"
+                if basis
+                else "width: 100%"
+                if flex.align == "stretch"
+                else ""
+            )
 
         # 페이지 번호: 화면 HTML 에서는 섹션 하나 = 한 페이지
         page_no = {p.id: i for i, p in enumerate(doc.pages, start=1)}
@@ -93,6 +160,9 @@ class HtmlRenderer(Renderer):
             image_uri=image_uri,
             bg_css=bg_css,
             band_css=band_css,
+            band_prims=band_prims,
+            flex_css=flex_css,
+            flex_item_css=flex_item_css,
             page_no=page_no,
             cell_style=cell_style,
             gap=GAP_PX,

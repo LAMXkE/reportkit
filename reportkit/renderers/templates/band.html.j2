@@ -1,10 +1,15 @@
-{#- 머리글/바닥글 띠. band, where(head|foot), pno, ptotal(페이지 번호) 를 받는다. -#}
-{% set texts = band.texts(pno, ptotal) %}
+{#- 머리글/바닥글 띠. band, where(head|foot), pno, ptotal(페이지 번호) 를 받는다.
+    항목 위치는 band_layout 이 계산한 좌표 (PDF/PPTX 와 같음). 가로는 % 로 바꿔 휴대폰 폭에서도 맞게. -#}
+{% set pw = doc.paper_mm[0] %}
 <div class="band band--{{ where }}{{ ' band--filled' if band.filled }}{{ ' band--border' if band.border }}"
-     style="height: {{ band.height_mm }}mm; color: {{ band.color }}; font-size: {{ band.font_size }}pt; {{ band_css(band) }}">
-  {% if band.logo and band.logo_position == "left" %}<img class="band__logo" src="{{ band.logo.data_uri() }}" style="height: {{ band.logo_height_mm }}mm" alt="">{% endif %}
-  <span class="band__l">{{ texts[0] }}</span>
-  <span class="band__c">{{ texts[1] }}</span>
-  <span class="band__r">{{ texts[2] }}</span>
-  {% if band.logo and band.logo_position == "right" %}<img class="band__logo" src="{{ band.logo.data_uri() }}" style="height: {{ band.logo_height_mm }}mm" alt="">{% endif %}
+     style="height: {{ band.height_mm }}mm; {{ band_css(band) }}">
+  {% for p in band_prims(band, pno, ptotal) %}
+    {% if p.image is defined %}
+  <img class="band__img" src="{{ p.image.data_uri() }}" alt=""
+       style="left: {{ '%.3f'|format(p.x / pw * 100) }}%; top: {{ '%.2f'|format(p.y) }}mm; width: {{ '%.3f'|format(p.w / pw * 100) }}%; height: {{ '%.2f'|format(p.h) }}mm; object-fit: contain; object-position: left center">
+    {% elif p.text %}
+  <span class="band__text"
+        style="left: {{ '%.3f'|format(p.x / pw * 100) }}%; top: {{ '%.2f'|format(p.y) }}mm; width: {{ '%.3f'|format(p.w / pw * 100) }}%; height: {{ '%.2f'|format(p.h) }}mm; line-height: {{ '%.2f'|format(p.h) }}mm; font-size: {{ p.size_pt }}pt; color: {{ p.color }}; text-align: {{ p.align }};{{ ' font-weight: 700;' if p.bold }}">{{ p.text }}</span>
+    {% endif %}
+  {% endfor %}
 </div>

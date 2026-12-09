@@ -158,10 +158,25 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": 1,
+          "default": null,
           "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
         },
         "type": {
           "const": "chart",
@@ -417,10 +432,25 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": 1,
+          "default": null,
           "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
         },
         "type": {
           "const": "divider",
@@ -432,6 +462,211 @@
         "type"
       ],
       "title": "DividerBlock",
+      "type": "object"
+    },
+    "FlexBlock": {
+      "additionalProperties": false,
+      "description": "CSS flex 처럼 자식 블록을 가로(row) 또는 세로(column)로 배치하는 컨테이너. 중첩 가능.",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            {
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
+            }
+          ],
+          "default": null
+        },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
+        },
+        "type": {
+          "const": "flex",
+          "title": "Type",
+          "type": "string"
+        },
+        "direction": {
+          "default": "row",
+          "enum": [
+            "row",
+            "column"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "justify": {
+          "default": "start",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "between",
+            "around"
+          ],
+          "title": "Justify",
+          "type": "string"
+        },
+        "align": {
+          "default": "stretch",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "title": "Align",
+          "type": "string"
+        },
+        "gap": {
+          "default": 4,
+          "title": "Gap",
+          "type": "number"
+        },
+        "items": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "chart": "#/$defs/ChartBlock",
+                "divider": "#/$defs/DividerBlock",
+                "flex": "#/$defs/FlexBlock",
+                "heading": "#/$defs/HeadingBlock",
+                "image": "#/$defs/ImageBlock",
+                "kv": "#/$defs/KVBlock",
+                "metrics": "#/$defs/MetricsBlock",
+                "spacer": "#/$defs/SpacerBlock",
+                "table": "#/$defs/TableBlock",
+                "text": "#/$defs/TextBlock"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeadingBlock"
+              },
+              {
+                "$ref": "#/$defs/TextBlock"
+              },
+              {
+                "$ref": "#/$defs/MetricsBlock"
+              },
+              {
+                "$ref": "#/$defs/TableBlock"
+              },
+              {
+                "$ref": "#/$defs/ChartBlock"
+              },
+              {
+                "$ref": "#/$defs/ImageBlock"
+              },
+              {
+                "$ref": "#/$defs/KVBlock"
+              },
+              {
+                "$ref": "#/$defs/SpacerBlock"
+              },
+              {
+                "$ref": "#/$defs/DividerBlock"
+              },
+              {
+                "$ref": "#/$defs/FlexBlock"
+              }
+            ]
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "items"
+      ],
+      "title": "FlexBlock",
       "type": "object"
     },
     "HeadingBlock": {
@@ -515,10 +750,25 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": 1,
+          "default": null,
           "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
         },
         "type": {
           "const": "heading",
@@ -625,10 +875,25 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": 1,
+          "default": null,
           "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
         },
         "type": {
           "const": "image",
@@ -769,10 +1034,25 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": 1,
+          "default": null,
           "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
         },
         "type": {
           "const": "kv",
@@ -876,10 +1156,25 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": 1,
+          "default": null,
           "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
         },
         "type": {
           "const": "metrics",
@@ -1047,10 +1342,25 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": 1,
+          "default": null,
           "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
         },
         "type": {
           "const": "spacer",
@@ -1150,10 +1460,25 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": 1,
+          "default": null,
           "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
         },
         "type": {
           "const": "table",
@@ -1357,10 +1682,25 @@
             },
             {
               "type": "string"
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": 1,
+          "default": null,
           "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
         },
         "type": {
           "const": "text",
@@ -1577,6 +1917,7 @@
               "mapping": {
                 "chart": "#/$defs/ChartBlock",
                 "divider": "#/$defs/DividerBlock",
+                "flex": "#/$defs/FlexBlock",
                 "heading": "#/$defs/HeadingBlock",
                 "image": "#/$defs/ImageBlock",
                 "kv": "#/$defs/KVBlock",
@@ -1614,6 +1955,9 @@
               },
               {
                 "$ref": "#/$defs/DividerBlock"
+              },
+              {
+                "$ref": "#/$defs/FlexBlock"
               }
             ]
           },

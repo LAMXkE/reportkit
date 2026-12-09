@@ -12,8 +12,12 @@ report:
 page_setup: { size: A4, margin_mm: 16, slide: "16:9" }
 
 header:
-  left: "{{ report.title }}"
-  right: "{{ today }}"
+  justify: between
+  items:
+    - { type: text, text: "{{ report.title }}", bold: true }
+    - { type: spacer }
+    - { type: text, text: "{{ company }}" }
+    - { type: text, text: "{{ today }}" }
 footer:
   left: docs/04-blocks.md 참고
   right: "{page} / {pages}"
@@ -137,6 +141,46 @@ pages:
           - { label: 기준일, value: "{{ today }}", format: "date:%Y년 %m월 %d일" }
           - { label: 매출, value: "{{ kpi.revenue }}", format: currency }
           - { label: 이익률, value: "{{ kpi.margin }}", format: percent:1 }
+
+  # ---------------------------------------------------------------- flex
+  - id: flex
+    title: flex (가로·세로 배치)
+    blocks:
+      - { type: heading, text: "row: 고정 폭(width) + 남는 폭(grow)" }
+      - type: flex
+        gap: 5
+        items:
+          - type: flex
+            direction: column
+            width: 60mm
+            gap: 3
+            items:
+              - { type: metrics, items: [{ label: 매출, value: "{{ kpi.revenue }}", format: compact_ko }] }
+              - { type: metrics, items: [{ label: 이익률, value: "{{ kpi.margin }}", format: percent:1 }] }
+          - { type: chart, grow: 1, chart: bar, title: "grow: 1", data: monthly, x: month,
+              series: [{ field: a, label: A }], value_format: compact_ko, height: 2.2 }
+      - { type: heading, text: "row: justify (between / center / end)" }
+      - type: flex
+        justify: between
+        align: center
+        items:
+          - { type: image, src: logo.png, width: 35mm, height: 0.35, align: left }
+          - { type: text, width: 50mm, align: center, text: "가운데 칸" }
+          - { type: text, width: 35mm, align: right, text: "오른쪽 끝" }
+      - type: flex
+        justify: center
+        gap: 3
+        items:
+          - { type: text, width: 40mm, tone: callout, text: "center 1" }
+          - { type: text, width: 40mm, tone: callout, text: "center 2" }
+      - { type: heading, text: "column: 세로 쌓기 + align" }
+      - type: flex
+        direction: column
+        align: center
+        gap: 2
+        items:
+          - { type: text, width: 110mm, tone: callout, align: center, text: "width 110mm, 가운데 정렬" }
+          - { type: kv, width: 110mm, columns: 1, items: [{ label: 비율, value: "{{ kpi.margin }}", format: percent:1 }] }
 
   # ---------------------------------------------------------------- 조건
   - id: conditional

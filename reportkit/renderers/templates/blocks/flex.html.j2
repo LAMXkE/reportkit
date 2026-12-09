@@ -1,0 +1,9 @@
+{#- flex 컨테이너: 자식 블록을 CSS flex 로 배치. 다른 포맷은 layout.distribute 로 같은 결과를 계산한다. -#}
+{% set flex = block %}
+<div class="flex flex--{{ flex.direction }}" style="{{ flex_css(flex) }}">
+{% for block in flex.items %}
+  <div class="flex__item cell--{{ block.kind }}" style="{{ flex_item_css(flex, block) }}">
+    {% include "blocks/" ~ block.kind ~ ".html.j2" %}
+  </div>
+{% endfor %}
+</div>

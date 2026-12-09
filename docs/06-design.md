@@ -146,13 +146,57 @@ background:
 
 | 표현식 가능 | 표현식 불가 (고정값) |
 |---|---|
-| `left` `center` `right` `logo` `image` `background` `color` `height_mm` `logo_height_mm` `font_size`, 배경의 `image` `color` `opacity` | `logo_position` `image_fit` `border` `show_on_cover`, 배경의 `fit` `include_cover` |
+| `left` `center` `right` `logo` `image` `background` `color` `height_mm` `logo_height_mm` `font_size` `padding_mm`, items의 `text` `src` `size` `color` `height_mm` `when`, 배경의 `image` `color` `opacity` | `logo_position` `image_fit` `border` `show_on_cover` `justify` `align` `gap`, items의 `grow` `width`, 배경의 `fit` `include_cover` |
 
 숫자 값에 숫자가 아닌 것이 오거나 범위를 벗어나면(`opacity`는 0~1) 위치와 함께 오류가 납니다.
 
-### 구조의 한계
+### flex로 자유롭게 배치 (items)
 
-머리글·바닥글의 구성은 **로고 + 왼쪽/가운데/오른쪽 텍스트 + 배경(색·이미지)** 으로 정해져 있습니다. 표나 차트 같은 블록을 넣을 수는 없습니다. 그런 내용은 페이지 첫 블록으로 넣으세요.
+`left/center/right` 대신 `items`에 항목을 나열하면 CSS flex처럼 배치됩니다.
+
+```yaml
+header:
+  height_mm: 14
+  image: assets/header_band.jpg
+  color: "#FFFFFF"            # 항목 기본 글자색
+  justify: between            # start | center | end | between | around
+  align: center               # start | center | end (세로 정렬)
+  gap: 3                      # mm
+  padding_mm: 16              # 좌우 안쪽 여백 (생략하면 페이지 여백)
+  items:
+    - { type: image, src: assets/logo_white.png, height_mm: 6.5 }
+    - type: flex              # 두 줄 제목 묶음
+      direction: column
+      align: end
+      gap: 0
+      items:
+        - { type: text, text: "{{ company.name }} 월간 리포트", bold: true, size: 8.5 }
+        - { type: text, text: "{{ period.label }}", size: 7, color: "#D6E4F0" }
+```
+
+```yaml
+footer:
+  items:
+    - { type: text, text: "{{ company.name }}" }
+    - { type: spacer }                          # 남는 공간을 차지 → 뒤 항목이 오른쪽 끝으로
+    - { type: text, text: "{page}", bold: true, color: "#1F4E79" }
+    - { type: text, text: "/ {pages}" }
+```
+
+| 항목 | 키 |
+|---|---|
+| `text` | `text`(쪽 번호 `{page}` `{pages}` 가능), `size`(pt), `bold`, `color`, `align`(칸 안 정렬) |
+| `image` | `src`, `height_mm` |
+| `spacer` | 남는 공간 차지 (기본 `grow: 1`) |
+| `flex` | `direction`, `justify`, `align`, `gap`, `items` (중첩) |
+| 공통 | `grow`, `width`(`"40mm"`, `"30%"`, `0.3`), `when`(조건) |
+
+- 항목 크기는 기본으로 내용 크기입니다. 칸을 넓히려면 `grow`나 `width`를 주고 `align`으로 글자를 정렬합니다.
+- 위치 계산은 모든 포맷에서 같습니다. HTML·PDF·PPTX는 계산한 좌표에 그대로 그리고, DOCX는 Word 머리글 안에 같은 폭의 표로 그립니다.
+- 글자 폭은 글꼴 없이 추정합니다(한글 1em, 영문 약 0.55em). 정확히 맞춰야 하는 곳은 `width`를 지정하세요.
+- `left/center/right/logo` 방식도 그대로 쓸 수 있습니다. 내부에서는 `[왼쪽 묶음 | 가운데 | 오른쪽 묶음]` 3등분 flex로 바뀝니다.
+
+머리글·바닥글에 표나 차트 같은 본문 블록은 넣을 수 없습니다. 그런 내용은 페이지 첫 블록(필요하면 `flex`)으로 넣으세요.
 
 ### 쪽 번호
 
@@ -211,6 +255,7 @@ background: false                       # 이 페이지는 배경 없음
 
 ## 레이아웃 팁
 
+- 페이지 기본 배치(`width`로 한 줄 채우기)로 안 되는 구성은 [`flex` 블록](04-blocks.md#flex)을 쓰세요.
 - 한 줄에 **차트 2개**(`1/2` + `1/2`, 또는 `3/5` + `2/5`)가 A4에서 읽기 좋은 최대치입니다.
 - 이미지 갤러리는 `1/3` 또는 `1/4`에 `fit: cover`를 씁니다.
 - 긴 표는 `width: 1`로 두세요. 반폭 표는 10행 이하를 권장합니다.

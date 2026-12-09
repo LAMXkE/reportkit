@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from .images import ImageData
+from .layout import Size
 from .schema import PageSetup
 from .theme import Theme
 
@@ -20,7 +21,28 @@ PAPER_MM = {"A4": (210, 297), "A3": (297, 420), "Letter": (215.9, 279.4)}
 class RBlock:
     kind: ClassVar[str] = ""
     width: float = 1.0
+    """페이지 줄 배치용 비율 (layout.group_rows)."""
     id: str | None = None
+    basis: Size | None = None
+    """flex 안에서의 지정 너비 (width 를 적었을 때만). CSS flex-basis."""
+    grow: float | None = None
+
+
+@dataclass
+class RFlex(RBlock):
+    kind: ClassVar[str] = "flex"
+    direction: str = "row"
+    justify: str = "start"
+    align: str = "stretch"
+    gap: float = 4.0
+    """mm"""
+    items: list[RBlock] = field(default_factory=list)
+
+    def child_grow(self, child: RBlock) -> float:
+        """자식의 grow: 지정값, 없으면 width 가 없을 때 1."""
+        if child.grow is not None:
+            return child.grow
+        return 0.0 if child.basis is not None else 1.0
 
 
 @dataclass
@@ -167,8 +189,49 @@ class RBackground:
     fit: str = "cover"
 
 
+# ---- 머리글/바닥글 flex 항목
+@dataclass
+class RBandItem:
+    grow: float = 0.0
+    size: Size | None = None
+
+
+@dataclass
+class RBandText(RBandItem):
+    text: str = ""
+    size_pt: float = 8.0
+    bold: bool = False
+    color: str = "#6B7280"
+    align: str = "left"
+
+
+@dataclass
+class RBandImage(RBandItem):
+    image: ImageData | None = None
+    height_mm: float = 7.0
+
+
+@dataclass
+class RBandSpacer(RBandItem):
+    pass
+
+
+@dataclass
+class RBandFlex(RBandItem):
+    direction: str = "row"
+    justify: str = "start"
+    align: str = "center"
+    gap: float = 2.0
+    items: list[RBandItem] = field(default_factory=list)
+
+
 @dataclass
 class RBand:
+    items: list[RBandItem] = field(default_factory=list)
+    justify: str = "start"
+    align: str = "center"
+    gap: float = 3.0
+    padding_mm: float | None = None
     left: str | None = None
     center: str | None = None
     right: str | None = None

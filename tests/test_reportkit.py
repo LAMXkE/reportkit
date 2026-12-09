@@ -669,3 +669,147 @@ def test_mapping_include_must_be_mapping(tmp_path):
     )
     with pytest.raises(TemplateError, match="매핑"):
         Report.load(tmp_path / "r.yaml")
+
+
+# ------------------------------------------------------------ flex
+def test_flex_distribute():
+    from reportkit.layout import FlexItem as F
+    from reportkit.layout import cross, distribute
+
+    assert distribute(100, 4, [F(30, 0), F(None, 1), F(None, 1)]) == [(0, 30), (34, 31), (69, 31)]
+    assert distribute(100, 0, [F(20, 0), F(20, 0)], "between") == [(0, 20), (80, 20)]
+    assert distribute(100, 0, [F(20, 0), F(20, 0)], "center") == [(30, 20), (50, 20)]
+    assert distribute(100, 0, [F(20, 0), F(20, 0)], "end") == [(60, 20), (80, 20)]
+    assert distribute(100, 0, [F(20, 0), F(20, 0)], "around") == [(15, 20), (65, 20)]
+    shrunk = distribute(100, 0, [F(80, 0), F(None, 0, 40)])  # 넘치면 고정 아닌 것부터 줄임
+    assert shrunk[1] == (80, 20)
+    assert cross(10, 4, "center") == (3, 4) and cross(10, 4, "stretch") == (0, 10)
+
+
+def _flex_template(tmp_path):
+    (tmp_path / "logo.png").write_bytes(_png_bytes())
+    _write(
+        tmp_path / "r.yaml",
+        {
+            "report": {"title": "t"},
+            "header": {
+                "height_mm": 15,
+                "background": "#123456",
+                "justify": "between",
+                "items": [
+                    {"type": "image", "src": "logo.png", "height_mm": 6},
+                    {
+                        "type": "flex",
+                        "direction": "column",
+                        "align": "end",
+                        "gap": 0,
+                        "items": [
+                            {"type": "text", "text": "제목", "bold": True},
+                            {"type": "text", "text": "{{ sub }}", "size": 6, "when": "{{ sub }}"},
+                        ],
+                    },
+                ],
+            },
+            "footer": {
+                "items": [
+                    {"type": "text", "text": "왼쪽"},
+                    {"type": "spacer"},
+                    {"type": "text", "text": "{page} / {pages}"},
+                ]
+            },
+            "pages": [
+                {
+                    "id": "a",
+                    "title": "가",
+                    "blocks": [
+                        {
+                            "type": "flex",
+                            "gap": 5,
+                            "items": [
+                                {
+                                    "type": "flex",
+                                    "direction": "column",
+                                    "width": "60mm",
+                                    "items": [
+                                        {"type": "heading", "text": "안쪽 제목", "level": 1},
+                                        {"type": "spacer", "size": 0.5},
+                                        {"type": "text", "text": "왼쪽"},
+                                    ],
+                                },
+                                {
+                                    "type": "chart",
+                                    "grow": 2,
+                                    "chart": "bar",
+                                    "data": "rows",
+                                    "x": "k",
+                                    "series": [{"field": "v"}],
+                                },
+                                {"type": "text", "grow": 1, "text": "오른쪽"},
+                            ],
+                        },
+                        {"type": "image", "src": "logo.png", "width": "40mm", "height": 0.4},
+                    ],
+                }
+            ],
+        },
+    )
+    return Report.load(tmp_path / "r.yaml"), {"sub": "부제", "rows": [{"k": "a", "v": 1}, {"k": "b", "v": 2}]}
+
+
+def test_flex_resolve_and_band_layout(tmp_path):
+    from reportkit.band_layout import PImage, PText, layout_band
+
+    rep, data = _flex_template(tmp_path)
+    doc = rep.build(data, strict=True)
+    flex = doc.pages[0].blocks[0]
+    assert flex.kind == "flex" and [c.kind for c in flex.items] == ["flex", "chart", "text"]
+    assert flex.items[0].basis.mm == 60 and flex.child_grow(flex.items[1]) == 2
+    assert flex.items[0].items[1].size == 0.5  # spacer 높이(size)가 flex 너비(basis)와 섞이지 않음
+    assert doc.pages[0].blocks[1].width == pytest.approx(40 / 174)  # mm → 본문 폭(210 - 2×18) 비율
+
+    prims = layout_band(doc.header, 210, 16, 1, 3)
+    img = next(p for p in prims if isinstance(p, PImage))
+    texts = [p for p in prims if isinstance(p, PText)]
+    assert img.x == pytest.approx(16)  # justify between: 왼쪽 끝
+    assert texts[0].x + texts[0].w == pytest.approx(210 - 16, abs=0.01)  # 오른쪽 끝
+    assert texts[1].y > texts[0].y  # 세로 배치
+    foot = layout_band(doc.footer, 210, 16, 2, 3)
+    assert [p.text for p in foot] == ["왼쪽", "2 / 3"] and foot[1].x + foot[1].w == pytest.approx(
+        194, abs=0.01
+    )
+
+    doc2 = rep.build({**data, "sub": ""}, strict=True)  # when 으로 항목 제외
+    assert len([p for p in layout_band(doc2.header, 210, 16, 1, 1) if isinstance(p, PText)]) == 1
+
+
+@pytest.mark.parametrize("fmt", ["html", "pdf", "docx", "pptx"])
+def test_flex_render(tmp_path, fmt):
+    rep, data = _flex_template(tmp_path)
+    out = rep.render(data, formats=[fmt], out_dir=tmp_path / "o")[fmt]
+    assert out.stat().st_size > 1000
+    if fmt == "pdf":
+        text = PdfReader(out).pages[0].extract_text()
+        assert "제목" in text and "1 / 1" in text and "안쪽 제목" in text
+    if fmt == "html":
+        html = out.read_text(encoding="utf-8")
+        assert "flex-direction: row" in html and "flex: 2 1 0" in html and "flex: 0 1 60mm" in html
+    if fmt == "pptx":
+        prs = Presentation(out)
+        assert sum(1 for s in prs.slides[0].shapes if s.has_chart) == 1
+
+
+def test_legacy_band_still_works(tmp_path):
+    from reportkit.band_layout import PText, layout_band
+
+    _write(
+        tmp_path / "r.yaml",
+        {
+            "report": {"title": "t"},
+            "header": {"left": "L", "center": "C", "right": "R"},
+            "pages": [{"id": "a"}],
+        },
+    )
+    doc = Report.load(tmp_path / "r.yaml").build({})
+    t = {p.text: p for p in layout_band(doc.header, 210, 20, 1, 1) if isinstance(p, PText)}
+    assert t["L"].align == "left" and t["C"].align == "center" and t["R"].align == "right"
+    assert t["C"].x + t["C"].w / 2 == pytest.approx(105, abs=0.01)  # 가운데는 정확히 용지 가운데
