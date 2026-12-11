@@ -2,6 +2,7 @@
 
 reportkit render report.yaml -d data.json -f pdf,pptx -o out/ --off appendix --profile executive
 reportkit pages  report.yaml -d data.json          # 어떤 페이지가 나오는지 미리 보기
+reportkit edit   report.yaml -d data.json          # 브라우저 편집기
 reportkit validate report.yaml
 reportkit init my-report                         # 새 리포트 폴더 만들기
 reportkit schema -o schemas/                     # 에디터 자동완성용 JSON Schema
@@ -75,6 +76,12 @@ def main(argv: list[str] | None = None) -> int:
     sc = sub.add_parser("schema", help="에디터 자동완성용 JSON Schema 파일 생성")
     sc.add_argument("-o", "--out", default="schemas", help="출력 폴더 (기본 schemas)")
 
+    ed = sub.add_parser("edit", help="브라우저에서 템플릿을 편집하고 미리 보기")
+    ed.add_argument("template", nargs="?", help="기존 템플릿 YAML (생략하면 새 보고서)")
+    ed.add_argument("-d", "--data", help="데이터 JSON 파일 (기본: 템플릿 옆 data.json)")
+    ed.add_argument("--port", type=int, default=0, help="로컬 포트 (기본: 자동 선택)")
+    ed.add_argument("--no-browser", action="store_true", help="브라우저를 자동으로 열지 않음")
+
     args = ap.parse_args(argv)
     try:
         if args.cmd == "init":
@@ -89,6 +96,11 @@ def main(argv: list[str] | None = None) -> int:
             rep = Report.load(args.template)
             print(f"OK: 페이지 {len(rep.page_ids())}개 ({', '.join(rep.page_ids())})")
             print(f"    출력 포맷: {', '.join(rep.allowed_formats)}")
+            return 0
+        if args.cmd == "edit":
+            from .editor import serve_editor
+
+            serve_editor(args.template, args.data, port=args.port, open_browser=not args.no_browser)
             return 0
 
         rep = Report.load(args.template, theme=args.theme)
@@ -122,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         for w in rep.last_warnings or []:
             print(f"경고: {w}", file=sys.stderr)
         return 0
-    except (TemplateError, ResolveError, FileNotFoundError, ValueError) as e:
+    except (TemplateError, ResolveError, OSError, ValueError) as e:
         print(f"오류: {e}", file=sys.stderr)
         return 2
 

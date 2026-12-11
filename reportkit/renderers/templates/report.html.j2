@@ -23,14 +23,18 @@
 }
 @page { size: {{ doc.paper_mm[0] }}mm {{ doc.paper_mm[1] }}mm; margin: {{ doc.margin_top_mm }}mm {{ doc.setup.margin_mm }}mm {{ doc.margin_bottom_mm }}mm; }
 {{ css | safe }}
+{{ print_css | safe }}
 </style>
 </head>
 <body class="{{ 'mode-print' if print_mode else 'mode-screen' }}">
 {% for page in doc.pages %}
+{% set header = doc.page_header(page) %}
+{% set page_style = ('page: rk' ~ loop.index ~ '; --margin-top: ' ~ doc.page_margin_top_mm(page) ~ 'mm;') if print_css
+  else (('--margin-top: ' ~ doc.page_margin_top_mm(page) ~ 'mm; ' ~ bg_css(page.background)) if not print_mode else '') %}
 <section class="page page--{{ page.layout }}" id="{{ page.id }}" data-page="{{ page.source_id }}"
-         style="{{ '' if print_mode else bg_css(page.background) }}">
-  {% if not print_mode and doc.page_has_header(page) %}
-    {% with band = doc.header, where = "head", pno = loop.index, ptotal = loop.length %}{% include "band.html.j2" %}{% endwith %}
+         style="{{ page_style }}">
+  {% if not print_mode and header %}
+    {% with band = header, where = "head", pno = loop.index, ptotal = loop.length %}{% include "band.html.j2" %}{% endwith %}
   {% endif %}
   {% if page.layout == "cover" %}
     {% include "cover.html.j2" %}
@@ -48,7 +52,7 @@
     {% for row in rows(page.blocks) %}
       <div class="row">
       {% for block in row %}
-        <div class="cell cell--{{ block.kind }}" style="{{ cell_style(block.width) }}"{% if block.id %} data-block="{{ block.id }}"{% endif %}>
+        <div class="cell cell--{{ block.kind }}" style="{{ cell_style(block.width) }}{% if block.min_height %}; min-height: {{ block.min_height }}in{% endif %}"{% if block.id %} data-block="{{ block.id }}"{% endif %}{% if editor_preview %} data-block-index="{{ block.source_index }}"{% endif %}>
           {% include "blocks/" ~ block.kind ~ ".html.j2" %}
         </div>
       {% endfor %}

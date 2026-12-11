@@ -5,7 +5,7 @@
     <h1 class="cover__title">{{ page.title or doc.title }}</h1>
     {% if doc.subtitle %}<p class="cover__subtitle">{{ doc.subtitle }}</p>{% endif %}
     {% for block in page.blocks %}
-      <div class="cover__block">{% include "blocks/" ~ block.kind ~ ".html.j2" %}</div>
+      <div class="cover__block"{% if block.min_height %} style="min-height: {{ block.min_height }}in"{% endif %}{% if editor_preview %} data-block-index="{{ block.source_index }}"{% endif %}>{% include "blocks/" ~ block.kind ~ ".html.j2" %}</div>
     {% endfor %}
   </div>
   <div class="cover__meta">

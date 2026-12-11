@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reportkit"
-version = "0.1.0"
+version = "0.2.0"
 description = "YAML 템플릿 + JSON 데이터로 HTML/PDF/DOCX/PPTX/XLSX/HWPX 리포트 생성"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -24,15 +24,19 @@ dependencies = [
 [project.optional-dependencies]
 chrome = ["playwright>=1.40"]   # 선택 PDF 엔진 (헤드리스 Chrome)
 dev = ["pytest>=8", "pypdf>=4", "ruff>=0.5", "jsonschema>=4", "playwright>=1.40", "openpyxl>=3.1"]
+windows-build = ["pyinstaller>=6.7,<7"]
 
 [project.scripts]
 reportkit = "reportkit.cli:main"
+
+[project.gui-scripts]
+reportkit-editor = "reportkit.desktop:main"
 
 [tool.setuptools.packages.find]
 include = ["reportkit*"]
 
 [tool.setuptools.package-data]
-reportkit = ["themes/*.yaml", "fonts/*", "starter/*", "starter/pages/*", "renderers/templates/*", "renderers/templates/blocks/*"]
+reportkit = ["themes/*.yaml", "fonts/*", "starter/*", "starter/pages/*", "renderers/templates/*", "renderers/templates/blocks/*", "editor_assets/*"]
 
 [tool.ruff]
 line-length = 110

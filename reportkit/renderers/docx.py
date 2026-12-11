@@ -18,6 +18,7 @@ from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_TAB_LEADER
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Mm, Pt, RGBColor
@@ -36,6 +37,7 @@ from ..ir import (
     RDivider,
     RHeading,
     RImage,
+    RLink,
     RMetrics,
     RSpacer,
     RTable,
@@ -376,11 +378,21 @@ class DocxRenderer(Renderer):
         self._setup_page()
         self._setup_styles()
         self._prev_sig: tuple | None = None
+        self.link_bookmarks = {target: i for i, target in enumerate(sorted(doc.linked_pages), start=1)}
 
         for i, page in enumerate(doc.pages):
             # 리포트 페이지마다 Word 구역(section) 하나 → 페이지별 머리글/바닥글/배경을 다르게 할 수 있다
             section = self.d.sections[0] if i == 0 else self.d.add_section(WD_SECTION.NEW_PAGE)
             self._section_chrome(section, page, first=i == 0)
+            if bookmark := self.link_bookmarks.get(page.id):
+                paragraph = self.d.add_paragraph()
+                paragraph.paragraph_format.line_spacing = Pt(1)
+                paragraph.paragraph_format.space_after = Pt(0)
+                start, end = OxmlElement("w:bookmarkStart"), OxmlElement("w:bookmarkEnd")
+                start.set(qn("w:id"), str(bookmark))
+                start.set(qn("w:name"), f"reportkit_{bookmark}")
+                end.set(qn("w:id"), str(bookmark))
+                paragraph._p.extend((start, end))
             if page.layout == "cover":
                 self._cover(page)
                 continue
@@ -492,13 +504,15 @@ class DocxRenderer(Renderer):
     def _section_chrome(self, section, page, first: bool) -> None:
         """구역의 머리글/바닥글을 채운다. 앞 구역과 같으면 '이전과 연결'로 두어 파일을 작게 유지."""
         d = self.doc
-        sig = (d.page_has_header(page), d.page_has_footer(page), id(page.background))
+        header = d.page_header(page)
+        section.top_margin = Mm(d.page_margin_top_mm(page))
+        sig = (header, d.page_has_footer(page), id(page.background))
         if not first and sig == self._prev_sig:
             return
         self._prev_sig = sig
-        has_h, has_f, _ = sig
+        _, has_f, _ = sig
         for part, band, has, where in (
-            (section.header, d.header, has_h, "head"),
+            (section.header, header, header is not None, "head"),
             (section.footer, d.footer, has_f, "foot"),
         ):
             part.is_linked_to_previous = False
@@ -685,11 +699,15 @@ class DocxRenderer(Renderer):
 
     def _row(self, row: list, container=None) -> None:
         container = container or self.d
-        if len(row) == 1:
+        minimum = max((b.min_height or 0) for b in row)
+        if len(row) == 1 and not minimum:
             self.dispatch(row[0], container, self.content_w * row[0].width)
         else:
             total = sum(b.width for b in row)
             table = container.add_table(rows=1, cols=len(row))
+            if minimum:
+                table.rows[0].height_rule = WD_ROW_HEIGHT_RULE.AT_LEAST
+                table.rows[0].height = Inches(minimum)
             _table_no_borders(table)
             _table_cell_margins(table, 0, 0, 60, 60)
             widths = [self.content_w * b.width / max(total, 1) for b in row]
@@ -741,7 +759,10 @@ class DocxRenderer(Renderer):
             sp.paragraph_format.space_after = Pt(24)
             self._run(sp, self.doc.subtitle, size=t.sizes.large, color=t.colors.muted)
         for b in page.blocks:
-            self.dispatch(b, self.d, min(self.content_w, 5.5))
+            if b.min_height:
+                self._row([b])
+            else:
+                self.dispatch(b, self.d, min(self.content_w, 5.5))
         meta = " · ".join(x for x in (self.doc.author, self.doc.date) if x)
         if meta:
             mp = self.d.add_paragraph()
@@ -749,6 +770,21 @@ class DocxRenderer(Renderer):
             self._run(mp, meta, color=t.colors.muted)
 
     # ---- 블록
+    def _block_link(self, block: RLink, container, width: float) -> None:
+        paragraph = container.add_paragraph()
+        if not (block.page_id or block.url):
+            self._run(paragraph, block.text)
+            return
+        link = OxmlElement("w:hyperlink")
+        if block.page_id:
+            link.set(qn("w:anchor"), f"reportkit_{self.link_bookmarks[block.page_id]}")
+        else:
+            link.set(qn("r:id"), paragraph.part.relate_to(block.url, RT.HYPERLINK, is_external=True))
+        run = self._run(paragraph, block.text, color=self.theme.colors.primary)
+        run.underline = True
+        link.append(run._r)
+        paragraph._p.append(link)
+
     def _block_heading(self, b: RHeading, c, width: float) -> None:
         c.add_paragraph(b.text, style=f"Heading {b.level + 1}")
 
@@ -846,15 +882,16 @@ class DocxRenderer(Renderer):
         _repeat_header(tbl.rows[0])
         if b.rows:
             for i, r in enumerate(b.rows, start=1):
-                bg = t.stripe if b.striped and i % 2 == 0 else None
+                bg = t.stripe if b.striped and i % 2 == 0 else t.colors.background
                 fill(i, r, bg=bg)
         else:
             merged = tbl.rows[1].cells[0].merge(tbl.rows[1].cells[-1])
+            _shade(merged, t.colors.background)
             p = merged.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             self._run(p, "데이터 없음", size=size, color=t.colors.muted)
         if b.total:
-            fill(nrows - 1, b.total, bold=True, top=(t.colors.text, 10))
+            fill(nrows - 1, b.total, bold=True, bg=t.colors.background, top=(t.colors.text, 10))
 
     def _block_chart(self, b: RChart, c, width: float) -> None:
         png = render_chart(b, self.theme, width_in=width, fmt="png", dpi=200)

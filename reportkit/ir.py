@@ -27,6 +27,8 @@ class RBlock:
     basis: Size | None = None
     """flex 안에서의 지정 너비 (width 를 적었을 때만). CSS flex-basis."""
     grow: float | None = None
+    min_height: float | None = field(default=None, kw_only=True)
+    source_index: int | None = field(default=None, kw_only=True, repr=False, compare=False)
 
 
 @dataclass
@@ -86,6 +88,15 @@ class RText(RBlock):
     align: str = "left"
     size: str = "normal"
     tone: str = "normal"
+
+
+@dataclass
+class RLink(RBlock):
+    kind: ClassVar[str] = "link"
+    text: str = ""
+    target: str = ""
+    page_id: str | None = None
+    url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -150,6 +161,7 @@ class RChart(RBlock):
     value_format: str | None = None
     show_values: bool = False
     legend: bool = False
+    transparent_background: bool = False
 
 
 @dataclass
@@ -298,6 +310,7 @@ class RPage:
     show_footer: bool = True
     background: RBackground | None = None
     toc: list[TocEntry] = field(default_factory=list)
+    header: RBand | None = None
 
 
 @dataclass
@@ -317,6 +330,10 @@ class Document:
     """표지 로고."""
     warnings: list[str] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def linked_pages(self) -> set[str]:
+        return {b.page_id for page in self.pages for b in walk_blocks(page.blocks) if isinstance(b, RLink) and b.page_id}
 
     # 종이 크기 (portrait/landscape 반영), 인치
     @property
@@ -340,9 +357,20 @@ class Document:
         return max(m, self.footer.height_mm + 5) if self.footer else m
 
     def page_has_header(self, page: RPage) -> bool:
-        if not self.header or not page.show_header:
-            return False
-        return page.layout != "cover" or self.header.show_on_cover
+        return self.page_header(page) is not None
+
+    def page_header(self, page: RPage) -> RBand | None:
+        band = page.header if page.header is not None else self.header
+        if page.show_header and band and (page.layout != "cover" or band.show_on_cover):
+            return band
+        return None
+
+    def page_margin_top_mm(self, page: RPage) -> float:
+        if page.header is None:
+            return self.margin_top_mm
+        band = self.page_header(page)
+        margin = self.setup.margin_mm
+        return max(margin, band.height_mm + 5) if band else margin
 
     def page_has_footer(self, page: RPage) -> bool:
         if not self.footer or not page.show_footer:

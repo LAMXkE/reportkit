@@ -58,6 +58,561 @@
       "title": "Background",
       "type": "object"
     },
+    "Band": {
+      "additionalProperties": false,
+      "description": "머리글/바닥글.\n\n텍스트 안의 {page}, {pages} 는 출력 시 페이지 번호/전체 페이지 수로 바뀐다.\nborder / show_on_cover / *_fit / logo_position 을 뺀 모든 값에 \"{{ }}\" 표현식을 쓸 수 있다.",
+      "properties": {
+        "items": {
+          "anyOf": [
+            {
+              "items": {
+                "discriminator": {
+                  "mapping": {
+                    "flex": "#/$defs/BandFlex",
+                    "image": "#/$defs/BandImage",
+                    "spacer": "#/$defs/BandSpacer",
+                    "text": "#/$defs/BandText"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/BandText"
+                  },
+                  {
+                    "$ref": "#/$defs/BandImage"
+                  },
+                  {
+                    "$ref": "#/$defs/BandSpacer"
+                  },
+                  {
+                    "$ref": "#/$defs/BandFlex"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Items"
+        },
+        "justify": {
+          "default": "start",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "between",
+            "around"
+          ],
+          "title": "Justify",
+          "type": "string"
+        },
+        "align": {
+          "default": "center",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "title": "Align",
+          "type": "string"
+        },
+        "gap": {
+          "default": 3,
+          "title": "Gap",
+          "type": "number"
+        },
+        "padding_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Padding Mm"
+        },
+        "left": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Left"
+        },
+        "center": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Center"
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Right"
+        },
+        "logo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Logo"
+        },
+        "logo_position": {
+          "default": "left",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Logo Position",
+          "type": "string"
+        },
+        "logo_height_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 7,
+          "title": "Logo Height Mm"
+        },
+        "height_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 12,
+          "title": "Height Mm"
+        },
+        "background": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Background"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image"
+        },
+        "image_fit": {
+          "default": "cover",
+          "enum": [
+            "cover",
+            "contain",
+            "stretch"
+          ],
+          "title": "Image Fit",
+          "type": "string"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "font_size": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Font Size"
+        },
+        "border": {
+          "default": true,
+          "title": "Border",
+          "type": "boolean"
+        },
+        "show_on_cover": {
+          "default": false,
+          "title": "Show On Cover",
+          "type": "boolean"
+        }
+      },
+      "title": "Band",
+      "type": "object"
+    },
+    "BandFlex": {
+      "additionalProperties": false,
+      "properties": {
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "type": {
+          "const": "flex",
+          "title": "Type",
+          "type": "string"
+        },
+        "direction": {
+          "default": "row",
+          "enum": [
+            "row",
+            "column"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "justify": {
+          "default": "start",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "between",
+            "around"
+          ],
+          "title": "Justify",
+          "type": "string"
+        },
+        "align": {
+          "default": "stretch",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "title": "Align",
+          "type": "string"
+        },
+        "gap": {
+          "default": 2,
+          "title": "Gap",
+          "type": "number"
+        },
+        "items": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "flex": "#/$defs/BandFlex",
+                "image": "#/$defs/BandImage",
+                "spacer": "#/$defs/BandSpacer",
+                "text": "#/$defs/BandText"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/BandText"
+              },
+              {
+                "$ref": "#/$defs/BandImage"
+              },
+              {
+                "$ref": "#/$defs/BandSpacer"
+              },
+              {
+                "$ref": "#/$defs/BandFlex"
+              }
+            ]
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "items"
+      ],
+      "title": "BandFlex",
+      "type": "object"
+    },
+    "BandImage": {
+      "additionalProperties": false,
+      "properties": {
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "type": {
+          "const": "image",
+          "title": "Type",
+          "type": "string"
+        },
+        "src": {
+          "title": "Src",
+          "type": "string"
+        },
+        "height_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 7,
+          "title": "Height Mm"
+        }
+      },
+      "required": [
+        "type",
+        "src"
+      ],
+      "title": "BandImage",
+      "type": "object"
+    },
+    "BandSpacer": {
+      "additionalProperties": false,
+      "properties": {
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "type": {
+          "const": "spacer",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "BandSpacer",
+      "type": "object"
+    },
+    "BandText": {
+      "additionalProperties": false,
+      "properties": {
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "type": {
+          "const": "text",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size"
+        },
+        "bold": {
+          "default": false,
+          "title": "Bold",
+          "type": "boolean"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "align": {
+          "default": "left",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "title": "Align",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "BandText",
+      "type": "object"
+    },
     "BlockRepeat": {
       "additionalProperties": false,
       "properties": {
@@ -180,6 +735,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "chart",
           "title": "Type",
@@ -228,6 +797,12 @@
           "default": 3.0,
           "title": "Height",
           "type": "number"
+        },
+        "transparent_background": {
+          "default": false,
+          "description": "차트 영역과 그리기 영역의 배경을 투명하게 표시.",
+          "title": "Transparent Background",
+          "type": "boolean"
         },
         "value_format": {
           "anyOf": [
@@ -456,6 +1031,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "divider",
           "title": "Type",
@@ -572,6 +1161,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "flex",
           "title": "Type",
@@ -624,6 +1227,7 @@
                 "heading": "#/$defs/HeadingBlock",
                 "image": "#/$defs/ImageBlock",
                 "kv": "#/$defs/KVBlock",
+                "link": "#/$defs/LinkBlock",
                 "metrics": "#/$defs/MetricsBlock",
                 "spacer": "#/$defs/SpacerBlock",
                 "table": "#/$defs/TableBlock",
@@ -637,6 +1241,9 @@
               },
               {
                 "$ref": "#/$defs/TextBlock"
+              },
+              {
+                "$ref": "#/$defs/LinkBlock"
               },
               {
                 "$ref": "#/$defs/MetricsBlock"
@@ -778,6 +1385,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "heading",
           "title": "Type",
@@ -904,6 +1525,20 @@
           ],
           "default": null,
           "title": "Grow"
+        },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
         },
         "type": {
           "const": "image",
@@ -1066,6 +1701,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "kv",
           "title": "Type",
@@ -1085,6 +1734,145 @@
         "items"
       ],
       "title": "KVBlock",
+      "type": "object"
+    },
+    "LinkBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            {
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
+            }
+          ],
+          "default": null
+        },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
+        },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
+        "type": {
+          "const": "link",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text",
+        "target"
+      ],
+      "title": "LinkBlock",
       "type": "object"
     },
     "MetricsBlock": {
@@ -1189,6 +1977,20 @@
           ],
           "default": null,
           "title": "Grow"
+        },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
         },
         "type": {
           "const": "metrics",
@@ -1378,6 +2180,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "spacer",
           "title": "Type",
@@ -1497,6 +2313,20 @@
           ],
           "default": null,
           "title": "Grow"
+        },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
         },
         "type": {
           "const": "table",
@@ -1722,6 +2552,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "text",
           "title": "Type",
@@ -1885,9 +2729,39 @@
       "type": "integer"
     },
     "header": {
-      "default": true,
-      "title": "Header",
-      "type": "boolean"
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Band"
+            }
+          ],
+          "default": true,
+          "description": "문서 머리글 상속, 표시 끄기, 또는 이 페이지에서 덮어쓸 머리글 설정.",
+          "title": "Header"
+        },
+        {
+          "type": "object",
+          "required": [
+            "include"
+          ],
+          "properties": {
+            "include": {
+              "type": "string",
+              "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+            }
+          },
+          "additionalProperties": true
+        }
+      ],
+      "description": "문서 머리글 상속, 표시 끄기, 또는 이 페이지에서 덮어쓸 머리글 설정.",
+      "default": true
     },
     "footer": {
       "default": true,
@@ -1943,6 +2817,7 @@
                 "heading": "#/$defs/HeadingBlock",
                 "image": "#/$defs/ImageBlock",
                 "kv": "#/$defs/KVBlock",
+                "link": "#/$defs/LinkBlock",
                 "metrics": "#/$defs/MetricsBlock",
                 "spacer": "#/$defs/SpacerBlock",
                 "table": "#/$defs/TableBlock",
@@ -1956,6 +2831,9 @@
               },
               {
                 "$ref": "#/$defs/TextBlock"
+              },
+              {
+                "$ref": "#/$defs/LinkBlock"
               },
               {
                 "$ref": "#/$defs/MetricsBlock"

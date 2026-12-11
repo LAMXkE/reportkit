@@ -15,6 +15,7 @@ YAML로 리포트를 설계하고 JSON 데이터를 넣어 **HTML · PDF · DOCX
 | [09. 예제 모음](09-recipes.md) | 자주 쓰는 패턴, JasperReports에서 옮겨 오기 |
 | [10. 확장하기](10-extending.md) | 새 블록·차트·출력 포맷 추가 |
 | [11. 문제 해결](11-troubleshooting.md) | 오류 메시지별 원인과 해결 |
+| [12. Windows 배포판](12-windows.md) | 실행 파일 사용법과 ZIP 빌드 |
 
 ## 30초 요약
 

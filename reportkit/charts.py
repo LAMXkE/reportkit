@@ -1,4 +1,4 @@
-"""matplotlib 차트 렌더링 (HTML/PDF 는 SVG, DOCX 는 PNG).
+"""matplotlib 차트 렌더링 (HTML은 SVG, ReportLab PDF·DOCX·HWPX는 PNG).
 
 PPTX 는 이 모듈을 쓰지 않고 PowerPoint 네이티브 차트로 그린다 (편집 가능).
 차트 종류를 추가하려면 `_DRAWERS` 에 함수 하나를 등록하고 pptx 렌더러의 매핑에도 추가.
@@ -228,7 +228,10 @@ def render_chart(ch: RChart, theme: Theme, width_in: float, fmt: str = "svg", dp
                 plt.setp(ax.get_xticklabels(), rotation=40, ha="right")
         fig.tight_layout(pad=0.4)
         buf = io.BytesIO()
-        fig.savefig(buf, format=fmt, dpi=dpi, facecolor="white")
+        fig.savefig(
+            buf, format=fmt, dpi=dpi, transparent=ch.transparent_background,
+            facecolor="none" if ch.transparent_background else "white",
+        )
         plt.close(fig)
 
     data = buf.getvalue()

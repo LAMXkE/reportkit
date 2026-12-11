@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -60,18 +61,68 @@ def _band_template(doc: Document, band: RBand | None, where: str) -> str:
     )
 
 
+def _css_string(value: str) -> str:
+    escaped = re.sub(r'[\x00-\x1f"\\<]', lambda match: f"\\{ord(match[0]):x} ", value)
+    return f'"{escaped}"'
+
+
+def _margin_boxes(doc: Document, band: RBand | None, side: str) -> str:
+    if band is None:
+        return ""
+
+    font = ", ".join(
+        f if f in {"serif", "sans-serif", "monospace", "system-ui"} else _css_string(f)
+        for f in doc.theme.fonts.body
+    )
+    lines = []
+    for align, raw in zip(("left", "center", "right"), (band.left, band.center, band.right), strict=True):
+        content = " ".join(
+            {"{page}": "counter(page)", "{pages}": "counter(pages)"}.get(part, _css_string(part))
+            for part in re.split(r"(\{pages?\})", raw or "")
+        )
+        style = f"color: {band.color}; font: {band.font_size}pt {font}; text-align: {align};"
+        if band.background:
+            style += f"background-color: {band.background};"
+        if band.border:
+            edge = "bottom" if side == "top" else "top"
+            style += f"border-{edge}: 1px solid {doc.theme.colors.border};"
+        if band.logo and band.logo_position == align:
+            size = band.logo_height_mm
+            style += (
+                f'background-image: url("{band.logo.data_uri()}"); background-repeat: no-repeat;'
+                f"background-size: auto {size}mm; background-position: {align} center;"
+                f"padding-{align}: {size * band.logo.aspect + 3}mm;"
+            )
+        lines.append(f"@{side}-{align} {{ content: {content}; {style} }}")
+    return "\n".join(lines)
+
+
+def _page_bands_css(doc: Document) -> str:
+    rules = []
+    for i, page in enumerate(doc.pages, start=1):
+        head = _margin_boxes(doc, doc.page_header(page), "top")
+        foot = _margin_boxes(doc, doc.footer if doc.page_has_footer(page) else None, "bottom")
+        rules.append(f"@page rk{i} {{ margin-top: {doc.page_margin_top_mm(page)}mm; {head} {foot} }}")
+    return "\n".join(rules)
+
+
 class ChromePdfRenderer(Renderer):
     extension = "pdf"
 
     def render(self, doc: Document, out: Path) -> Path:
         from playwright.sync_api import sync_playwright
 
-        markup = HtmlRenderer(print_mode=True).to_string(doc)
+        page_headers = any(page.header is not None or (doc.header and not page.show_header) for page in doc.pages)
+        markup = HtmlRenderer(print_mode=True).to_string(
+            doc, print_css=_page_bands_css(doc) if page_headers else ""
+        )
         tmp = out.with_suffix(".print.html")
         tmp.write_text(markup, encoding="utf-8")
         try:
             with sync_playwright() as pw:
                 browser = self._launch(pw)
+                if page_headers and int(browser.version.split(".", 1)[0]) < 131:
+                    raise ValueError("페이지별 머리글을 Chrome PDF에 쓰려면 Chrome/Chromium 131 이상이 필요합니다.")
                 page = browser.new_page()
                 page.goto(tmp.resolve().as_uri(), wait_until="load")
                 page.evaluate("document.fonts.ready")
@@ -79,7 +130,7 @@ class ChromePdfRenderer(Renderer):
                     path=str(out),
                     prefer_css_page_size=True,
                     print_background=True,
-                    display_header_footer=True,
+                    display_header_footer=not page_headers,
                     header_template=_band_template(doc, doc.header, "head"),
                     footer_template=_band_template(doc, doc.footer, "foot"),
                 )

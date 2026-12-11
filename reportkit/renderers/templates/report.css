@@ -66,6 +66,7 @@ body {
 .row:has(> .cell--heading) { margin-bottom: 0; }
 
 /* ---------- 블록 ---------- */
+.report-link { color: var(--primary); text-underline-offset: .16em; }
 .h { margin: 2mm 0 2.5mm; color: var(--text); font-weight: 700; break-after: avoid; }
 .h--1 { font-size: var(--fs-h1); color: var(--primary); }
 .h--2 { font-size: var(--fs-h2); }
@@ -94,10 +95,10 @@ body {
 .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
 .tbl thead { display: table-header-group; }
 .tbl th { background: var(--th-bg); color: var(--th-text); font-weight: 600; padding: 2mm 2.5mm; white-space: nowrap; }
-.tbl td { padding: 1.7mm 2.5mm; border-bottom: 1px solid var(--border); }
+.tbl td { padding: 1.7mm 2.5mm; border-bottom: 1px solid var(--border); background: var(--background); }
 .tbl tr { break-inside: avoid; }
 .tbl--striped tbody tr:nth-child(even) td { background: var(--stripe); }
-.tbl tfoot td { font-weight: 700; border-top: 1.5px solid var(--text); border-bottom: none; background: var(--background); }
+.tbl tfoot td { font-weight: 700; border-top: 1.5px solid var(--text); border-bottom: none; }
 .tbl__empty { text-align: center !important; color: var(--muted); padding: 5mm !important; }
 
 .chart, .image { margin: 0; break-inside: avoid; }

@@ -46,6 +46,7 @@ class BlockBase(_Model):
     페이지에서는 합이 1이 될 때까지 같은 줄에 놓이고, flex 안에서는 고정 크기가 된다."""
     grow: float | None = None
     """flex 안에서 남는 공간을 나눠 갖는 비율 (CSS flex-grow). width 가 없으면 기본 1."""
+    min_height: float | None = Field(None, gt=0, allow_inf_nan=False, description="블록의 최소 높이(인치).")
 
 
 class HeadingBlock(BlockBase):
@@ -61,6 +62,13 @@ class TextBlock(BlockBase):
     align: Literal["left", "center", "right", "justify"] = "left"
     size: Literal["small", "normal", "large"] = "normal"
     tone: Literal["normal", "muted", "callout"] = "normal"
+
+
+class LinkBlock(BlockBase):
+    type: Literal["link"]
+    text: str
+    target: str
+    """`#페이지-id` 또는 HTTP(S) URL."""
 
 
 class Metric(_Model):
@@ -129,6 +137,7 @@ class ChartBlock(BlockBase):
     title: str | None = None
     height: float = 3.0
     """인치 단위 높이 (HTML/PDF/DOCX). PPTX 에서는 남는 공간에 맞춰 늘어난다."""
+    transparent_background: bool = Field(False, description="차트 영역과 그리기 영역의 배경을 투명하게 표시.")
     value_format: str | None = None
     show_values: bool = False
     legend: bool | None = None
@@ -187,6 +196,7 @@ Block = Annotated[
     Union[
         HeadingBlock,
         TextBlock,
+        LinkBlock,
         MetricsBlock,
         TableBlock,
         ChartBlock,
@@ -318,7 +328,9 @@ class Page(_Model):
     """toc: 목차 페이지. 블록 대신 이 페이지 뒤의 페이지 제목들이 자동으로 나열된다."""
     toc_depth: int = Field(1, ge=1, le=2)
     """목차 깊이. 2 면 페이지 안의 heading(level 1~2) 도 포함."""
-    header: bool = True
+    header: bool | str | Band = Field(
+        True, description="문서 머리글 상속, 표시 끄기, 또는 이 페이지에서 덮어쓸 머리글 설정."
+    )
     footer: bool = True
     background: Background | str | bool | None = None
     """이 페이지만의 배경. 문자열이면 이미지, false 면 문서 배경도 끔."""

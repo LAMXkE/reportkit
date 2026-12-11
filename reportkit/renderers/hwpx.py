@@ -26,6 +26,7 @@ from ..ir import (
     RFlex,
     RHeading,
     RImage,
+    RLink,
     RMetrics,
     RPage,
     RSpacer,
@@ -54,11 +55,11 @@ class HwpxRenderer(Renderer):
         self.doc = doc
         self.theme = doc.theme
         self.width = doc.content_width_in
+        targets = dict.fromkeys(entry.target for page in doc.pages for entry in page.toc)
+        targets.update(dict.fromkeys(sorted(doc.linked_pages)))
         self.bookmarks = {
             target: f"reportkit_{index}"
-            for index, target in enumerate(dict.fromkeys(
-                entry.target for page in doc.pages for entry in page.toc
-            ), start=1)
+            for index, target in enumerate(targets, start=1)
         }
         self.images: dict[tuple[bytes, str], BinaryItem] = {}
         with HwpxDocument.new(inherit_style=False) as self.hwpx:
@@ -98,11 +99,20 @@ class HwpxRenderer(Renderer):
             self.hwpx.page.set_page_border(
                 section=self.section, border_fill_id_ref=fill, text_border="PAPER", fill_area="PAPER",
             )
-        if self.doc.header:
-            self._band(self.doc.header, self.doc.page_has_header(page), header=True)
+        header = self.doc.page_header(page)
+        if page.header is not None:
+            height = header.height_mm if header else 0
+            self.hwpx.page.setup(
+                section=self.section, header_margin_mm=height,
+                margin_top_mm=self.doc.page_margin_top_mm(page) - height,
+            )
+        if band := header or self.doc.header:
+            self._band(band, header is not None, header=True)
         if self.doc.footer:
             self._band(self.doc.footer, self.doc.page_has_footer(page), header=False)
 
+        if page.layout == "cover" or not page.title:
+            self._bookmark(self.first_paragraph, page.id)
         if page.layout == "cover":
             self._cover(page)
         else:
@@ -297,13 +307,16 @@ class HwpxRenderer(Renderer):
 
     def _blocks(self, page: RPage) -> None:
         for row in group_rows(page.blocks):
-            if len(row) == 1 and row[0].width == 1:
+            minimum = max(block.min_height or 0 for block in row)
+            if len(row) == 1 and row[0].width == 1 and not minimum:
                 self.dispatch(row[0], None, self.width)
                 continue
             weights = [block.width for block in row]
             if sum(weights) < 0.9999:
                 weights.append(1 - sum(weights))
-            table = self._table(None, 1, len(weights), self.width)
+            table = self._table(None, 1, len(weights), self.width, flow=bool(minimum and len(weights) == 1))
+            if minimum:
+                table.set_row_heights([_units(minimum)])
             table.set_column_widths(weights)
             for index, block in enumerate(row):
                 cell = table.cell(0, index)
@@ -313,6 +326,14 @@ class HwpxRenderer(Renderer):
                 self.dispatch(block, cell, (cell.width - cell.margins.right) / _UNITS_PER_INCH)
                 if len(cell.paragraphs) > 1:
                     placeholder.remove()
+
+    def _block_link(self, block: RLink, cell: TableCell | None, width: float) -> None:
+        destination = f"#{self.bookmarks[block.page_id]}" if block.page_id else block.url
+        if destination:
+            paragraph = self._paragraph(cell, margins={"next": 320})
+            paragraph.add_hyperlink(destination, block.text, char_pr_id_ref=self._char(color=self.theme.colors.primary))
+        else:
+            self._text(block.text, cell)
 
     def _block_heading(self, block: RHeading, cell: TableCell | None, width: float) -> None:
         paragraph = self._heading(block.text, min(block.level + 1, 3), cell)
@@ -399,7 +420,9 @@ class HwpxRenderer(Renderer):
         colors = self.theme.colors
         fills = {
             name: self.hwpx.styles.ensure_border_fill(border_color=colors.border, fill_color=color)
-            for name, color in (("plain", None), ("head", self.theme.header_bg), ("stripe", self.theme.stripe))
+            for name, color in (
+                ("plain", colors.background), ("head", self.theme.header_bg), ("stripe", self.theme.stripe),
+            )
         }
         table = self._table(cell, len(rows), cols, width, padding=150, border=fills["plain"], flow=cell is None)
         if block.col_widths and all(weight > 0 for weight in block.col_widths):

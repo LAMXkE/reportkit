@@ -6,6 +6,7 @@
 |---|---|
 | [`heading`](#heading) | 소제목 |
 | [`text`](#text) | 문단, 글머리표, 강조 상자 |
+| [`link`](#link) | 보고서 안의 페이지 또는 웹 주소로 이동 |
 | [`metrics`](#metrics) | KPI 카드 |
 | [`table`](#table) | 표 (정렬, 계산 컬럼, 합계) |
 | [`chart`](#chart) | 차트 7종 |
@@ -15,6 +16,15 @@
 | [`divider`](#divider) | 구분선 |
 | [`flex`](#flex) | 자식 블록을 가로·세로로 배치하는 컨테이너 (CSS flex) |
 
+## link
+
+```yaml
+- { type: link, text: 상세 결과로 이동, target: "#details" }
+- { type: link, text: 원본 자료 열기, target: "https://example.com/report" }
+```
+
+`#` 뒤에 페이지 ID를 쓰면 해당 페이지로 이동합니다. 반복 페이지의 원본 ID는 첫 번째 출력으로 이동합니다. 조건이나 프로필 때문에 대상이 빠지면 링크 자리에 문구를 표시하고 경고합니다.
+
 ## 공통 옵션
 
 모든 블록에 쓸 수 있습니다.
@@ -23,6 +33,7 @@
 |---|---|---|
 | `width` | `1` | 비율 `1`, `0.5`, `"1/2"`, `"40%"` 또는 길이 `"60mm"`. 페이지에서는 한 줄 차지 비율, flex 안에서는 고정 크기 |
 | `grow` | | flex 안에서 남는 공간을 나눠 갖는 비율 (CSS `flex-grow`). width가 없으면 기본 1 |
+| `min_height` | 자동 | 블록의 최소 높이(인치). 내용이 더 크면 높이가 늘어남 |
 | `when` | | 조건식. 거짓이면 이 블록을 출력하지 않음 |
 | `repeat` | | `{ over: 리스트, as: 이름 }` 리스트 항목마다 블록을 하나씩 생성 |
 | `with` | | 이 블록 안에서 쓸 변수 (`{ name: "{{ region.name }}" }`). include 컴포넌트에 값을 넘길 때 ([02](02-template.md#컴포넌트-include--with)) |
@@ -44,6 +55,16 @@ blocks:
 ```
 
 한 줄에 하나만 있고 width가 1보다 작으면 왼쪽에 붙습니다. HTML을 휴대폰 화면에서 보면 모든 블록이 한 열로 바뀝니다.
+
+### 블록 높이
+
+```yaml
+blocks:
+  - { type: text, text: 요약 내용, min_height: 1.25 }
+  - { type: divider }
+```
+
+나란히 배치된 블록은 그 줄에서 필요한 가장 큰 높이를 사용합니다. XLSX는 블록 아래에 필요한 만큼 행을 확보합니다. 차트나 이미지 자체의 크기는 각 블록의 `height`로 설정합니다.
 
 ### 블록 반복 (repeat)
 
@@ -206,7 +227,10 @@ KPI 카드입니다. 항목을 YAML에 직접 적거나, 데이터 리스트를 
   show_values: false           # 값 라벨 표시
   legend: null                 # null: 시리즈 2개 이상이거나 pie/donut 이면 자동 표시
   height: 3.0                  # 인치
+  transparent_background: true # 차트 뒤의 페이지 배경이 비치도록 표시
 ```
+
+기본값은 `false`입니다. 편집기에서 차트를 선택하고 **차트 배경 투명**을 켜면 HTML 미리보기에 반영됩니다. PPTX와 XLSX에서도 데이터 편집이 가능한 차트로 저장됩니다.
 
 | chart | 설명 |
 |---|---|

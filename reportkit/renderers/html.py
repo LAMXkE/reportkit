@@ -8,13 +8,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import quote
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
 from ..band_layout import layout_band
 from ..charts import render_chart
-from ..ir import Document, Paragraph, RBackground, RBand, RChart, RFlex, RImage
+from ..ir import Document, Paragraph, RBackground, RBand, RChart, RFlex, RImage, walk_blocks
 from ..layout import FlexItem, distribute, group_rows
 from . import Renderer
 
@@ -33,8 +34,9 @@ def _rich(paragraph: Paragraph) -> Markup:
 class HtmlRenderer(Renderer):
     extension = "html"
 
-    def __init__(self, print_mode: bool = False):
+    def __init__(self, print_mode: bool = False, *, editor_preview: bool = False):
         self.print_mode = print_mode
+        self.editor_preview = editor_preview
         self.env = Environment(
             loader=FileSystemLoader(TEMPLATE_DIR),
             autoescape=select_autoescape(["html", "j2"]),
@@ -42,7 +44,7 @@ class HtmlRenderer(Renderer):
             lstrip_blocks=True,
         )
 
-    def to_string(self, doc: Document) -> str:
+    def to_string(self, doc: Document, *, print_css: str = "") -> str:
         cw = doc.content_width_in
 
         # 차트 SVG 는 그려질 실제 폭으로 만들어야 글자 크기가 맞는다 → flex 자식 폭을 미리 계산
@@ -137,7 +139,7 @@ class HtmlRenderer(Renderer):
         # 페이지 번호: 화면 HTML 에서는 섹션 하나 = 한 페이지
         page_no = {p.id: i for i, p in enumerate(doc.pages, start=1)}
         for p in doc.pages:
-            for b in p.blocks:
+            for b in walk_blocks(p.blocks):
                 if getattr(b, "anchor", None):
                     page_no[b.anchor] = page_no[p.id]
 
@@ -154,6 +156,8 @@ class HtmlRenderer(Renderer):
             doc=doc,
             theme=doc.theme,
             print_mode=self.print_mode,
+            editor_preview=self.editor_preview,
+            print_css=print_css,
             rows=group_rows,
             rich=_rich,
             chart_svg=chart_svg,
@@ -163,6 +167,7 @@ class HtmlRenderer(Renderer):
             band_prims=band_prims,
             flex_css=flex_css,
             flex_item_css=flex_item_css,
+            fragment=lambda value: "#" + quote(value, safe=""),
             page_no=page_no,
             cell_style=cell_style,
             gap=GAP_PX,

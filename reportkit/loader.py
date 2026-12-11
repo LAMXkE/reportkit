@@ -30,11 +30,12 @@ class TemplateError(ValueError):
 
 
 type TranslationCatalog = dict[str, str | TranslationCatalog]
+type IncludeTrace = dict[int, tuple[dict, Path]]
 
 _TRANSLATION_CATALOG = TypeAdapter(TranslationCatalog)
 
 
-def _read_yaml(path: Path) -> Any:
+def read_yaml(path: Path) -> Any:
     try:
         return yaml.safe_load(path.read_text(encoding="utf-8"))
     except FileNotFoundError as e:
@@ -43,7 +44,7 @@ def _read_yaml(path: Path) -> Any:
         raise TemplateError(f"YAML 문법 오류 ({path}): {e}") from e
 
 
-def _merge_override(item: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+def merge_include_override(item: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
     """include 덮어쓰기. with 는 통째로 바꾸지 않고 키 단위로 합친다 (컴포넌트 기본값 + 넘긴 값)."""
     merged = {**item, **overrides}
     if isinstance(item.get("with"), dict) and isinstance(overrides.get("with"), dict):
@@ -51,11 +52,13 @@ def _merge_override(item: dict[str, Any], overrides: dict[str, Any]) -> dict[str
     return merged
 
 
-def _load_include(ref: str, base_dir: Path, stack: tuple[Path, ...]) -> tuple[Any, Path]:
+def _load_include(
+    ref: str, base_dir: Path, stack: tuple[Path, ...], trace: IncludeTrace | None,
+) -> tuple[Any, Path]:
     path = (base_dir / ref).resolve()
     if path in stack:
         raise TemplateError(f"include 순환 참조: {' -> '.join(map(str, stack + (path,)))}")
-    return _expand(_read_yaml(path), path.parent, stack + (path,)), path
+    return _expand(read_yaml(path), path.parent, stack + (path,), trace), path
 
 
 def load_translations(tpl: Template, base_dir: Path) -> dict[str, TranslationCatalog]:
@@ -68,13 +71,13 @@ def load_translations(tpl: Template, base_dir: Path) -> dict[str, TranslationCat
     for lang, filename in tpl.translations.items():
         path = (base_dir / filename).resolve()
         try:
-            catalogs[lang] = _TRANSLATION_CATALOG.validate_python(_read_yaml(path), strict=True)
+            catalogs[lang] = _TRANSLATION_CATALOG.validate_python(read_yaml(path), strict=True)
         except (TemplateError, ValidationError, OSError, UnicodeError) as e:
             raise TemplateError(f"번역 파일 오류 ({lang}, {path}): {e}") from e
     return catalogs
 
 
-def _expand(node: Any, base_dir: Path, stack: tuple[Path, ...]) -> Any:
+def _expand(node: Any, base_dir: Path, stack: tuple[Path, ...], trace: IncludeTrace | None) -> Any:
     """{include: ...} 를 재귀적으로 펼친다.
 
     - 리스트 항목: 불러온 파일이 리스트면 그 항목들이 그 자리에 들어간다 (페이지·블록).
@@ -82,31 +85,44 @@ def _expand(node: Any, base_dir: Path, stack: tuple[Path, ...]) -> Any:
     """
     if isinstance(node, dict):
         if isinstance(node.get("include"), str):
-            loaded, path = _load_include(node["include"], base_dir, stack)
+            loaded, path = _load_include(node["include"], base_dir, stack, trace)
             if not isinstance(loaded, dict):
                 raise TemplateError(f"include 한 파일이 매핑(키: 값)이 아님: {path}")
-            overrides = {k: _expand(v, base_dir, stack) for k, v in node.items() if k != "include"}
-            return _merge_override(loaded, overrides)
-        return {k: _expand(v, base_dir, stack) for k, v in node.items()}
+            overrides = {k: _expand(v, base_dir, stack, trace) for k, v in node.items() if k != "include"}
+            return merge_include_override(loaded, overrides)
+        return {k: _expand(v, base_dir, stack, trace) for k, v in node.items()}
     if not isinstance(node, list):
         return node
 
     out: list[Any] = []
     for item in node:
         if isinstance(item, dict) and isinstance(item.get("include"), str):
-            loaded, _ = _load_include(item["include"], base_dir, stack)
-            overrides = {k: _expand(v, base_dir, stack) for k, v in item.items() if k != "include"}
+            loaded, path = _load_include(item["include"], base_dir, stack, trace)
+            overrides = {k: _expand(v, base_dir, stack, trace) for k, v in item.items() if k != "include"}
             items = loaded if isinstance(loaded, list) else [loaded]
             for it in items:
-                out.append(_merge_override(it, overrides) if isinstance(it, dict) else it)
+                if not isinstance(it, dict):
+                    out.append(it)
+                    continue
+                expanded = merge_include_override(it, overrides)
+                if trace is not None:
+                    origin = trace[id(it)][1] if id(it) in trace else path
+                    trace[id(expanded)] = (expanded, origin)
+                out.append(expanded)
         else:
-            out.append(_expand(item, base_dir, stack))
+            out.append(_expand(item, base_dir, stack, trace))
     return out
 
 
-def load_template(path: str | Path) -> tuple[Template, Path]:
-    path = Path(path).resolve()
-    raw = _expand(_read_yaml(path), path.parent, (path,))
+def read_template_source(path: Path) -> Any:
+    return expand_template_source(read_yaml(path), path)
+
+
+def expand_template_source(raw: Any, path: Path, *, trace: IncludeTrace | None = None) -> Any:
+    return _expand(raw, path.parent, (path,), trace)
+
+
+def validate_template(raw: Any, path: Path) -> Template:
     try:
         tpl = Template.model_validate(raw)
     except Exception as e:
@@ -120,4 +136,9 @@ def load_template(path: str | Path) -> tuple[Template, Path]:
         unknown = [m for m in members if m != "*" and m not in ids]
         if unknown:
             raise TemplateError(f"프로필 '{name}' 에 없는 페이지 id: {unknown}")
-    return tpl, path.parent
+    return tpl
+
+
+def load_template(path: str | Path) -> tuple[Template, Path]:
+    path = Path(path).resolve()
+    return validate_template(read_template_source(path), path), path.parent

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReportKit 편집기</title>
+  <link rel="stylesheet" href="editor.css">
+  <script src="block-options.js" defer></script>
+  <script src="editor.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div><strong>ReportKit 편집기</strong><span id="filename" class="muted"></span></div>
+    </div>
+    <div class="top-actions">
+      <button id="new-report" type="button">새 보고서</button>
+      <button id="refresh" type="button">미리보기 갱신</button>
+      <button id="export-report" type="button" disabled>내보내기</button>
+      <button id="save" class="primary" type="button" disabled>YAML 사본 저장</button>
+    </div>
+  </header>
+  <nav id="include-navigation" class="include-navigation" aria-label="편집 경로" hidden></nav>
+  <main class="workspace">
+    <nav class="pages panel" aria-labelledby="pages-title">
+      <div class="panel-heading"><h2 id="pages-title">페이지</h2><span id="page-count" class="muted"></span></div>
+      <div id="page-tools" class="page-tools">
+        <label>보고서 제목<input id="report-title"></label>
+        <button id="add-page" type="button">+ 페이지 추가</button>
+        <div class="row-actions">
+          <button id="add-toc" type="button">+ 목차</button>
+          <button id="include-page" type="button">YAML 포함…</button>
+        </div>
+      </div>
+      <div id="page-list" class="page-list"></div>
+      <div class="data-controls">
+        <label>언어<select id="language" aria-label="언어"></select></label>
+        <label>프로필<select id="profile" aria-label="프로필"></select></label>
+        <p id="data-name" class="muted"></p>
+      </div>
+    </nav>
+    <section class="preview" aria-labelledby="preview-title">
+      <div class="preview-toolbar">
+        <div><h2 id="preview-title">미리보기</h2><span id="preview-count" class="muted"></span></div>
+        <div class="view-controls">
+          <label id="instance-control" hidden>반복 페이지<select id="instance"></select></label>
+          <label>배율<select id="zoom"><option value="fit">맞춤</option><option>100%</option><option>75%</option><option>50%</option></select></label>
+        </div>
+      </div>
+      <div id="preview-canvas" class="preview-canvas">
+        <p id="preview-empty" class="preview-empty">미리보기를 불러오는 중입니다.</p>
+        <div id="paper" hidden>
+          <iframe id="preview-frame" title="리포트 HTML 미리보기" sandbox="allow-same-origin"></iframe>
+        </div>
+      </div>
+      <div class="status">
+        <span id="status" role="status"></span>
+        <details id="details" hidden><summary id="detail-title">상세 보기</summary><pre id="detail-text"></pre></details>
+      </div>
+    </section>
+    <aside class="properties panel" aria-labelledby="properties-title">
+      <div class="panel-heading"><h2 id="properties-title">속성</h2></div>
+      <div class="tabs">
+        <button id="report-tab" type="button" aria-pressed="false">문서</button>
+        <button id="page-tab" type="button" aria-pressed="true">페이지</button>
+        <button id="block-tab" type="button" aria-pressed="false">블록</button>
+      </div>
+      <div id="inspector" class="inspector"></div>
+    </aside>
+  </main>
+  <dialog id="save-dialog" aria-labelledby="save-title">
+    <h2 id="save-title">새 보고서 저장</h2>
+    <label>파일 이름<input id="save-filename" value="report.yaml" required></label>
+    <div class="row-actions">
+      <button id="cancel-save" type="button">취소</button>
+      <button id="confirm-save" type="button">저장</button>
+    </div>
+  </dialog>
+  <dialog id="export-dialog" aria-labelledby="export-title">
+    <h2 id="export-title">보고서 내보내기</h2>
+    <label>출력 형식<select id="export-format"></select></label>
+    <p id="export-error" class="hint" role="alert" hidden></p>
+    <div class="row-actions">
+      <button id="cancel-export" type="button">닫기</button>
+      <button id="confirm-export" type="button">다운로드</button>
+    </div>
+  </dialog>
+  <dialog id="include-dialog" aria-labelledby="include-title">
+    <h2 id="include-title">YAML 포함</h2>
+    <label>YAML 파일 경로<input id="include-path" placeholder="pages/summary.yaml" required></label>
+    <p class="hint">경로는 보고서 YAML이 있는 폴더 기준입니다.</p>
+    <p id="include-error" class="hint" role="alert" hidden></p>
+    <div class="row-actions">
+      <button id="cancel-include" type="button">취소</button>
+      <button id="confirm-include" type="button">포함</button>
+    </div>
+  </dialog>
+</body>
+</html>

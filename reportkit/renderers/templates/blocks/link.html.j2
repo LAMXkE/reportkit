@@ -1,0 +1,7 @@
+{% if block.page_id %}
+  <a class="report-link" href="{{ fragment(block.page_id) }}">{{ block.text }}</a>
+{% elif block.url %}
+  <a class="report-link" href="{{ block.url }}">{{ block.text }}</a>
+{% else %}
+  <span>{{ block.text }}</span>
+{% endif %}

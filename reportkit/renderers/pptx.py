@@ -34,17 +34,20 @@ from ..images import fit_image
 from ..ir import (
     RKV,
     Document,
+    Paragraph,
     RBlock,
     RChart,
     RDivider,
     RFlex,
     RHeading,
     RImage,
+    RLink,
     RMetrics,
     RPage,
     RSpacer,
     RTable,
     RText,
+    Run,
 )
 from ..layout import FlexItem, cross, distribute, group_rows
 from ..theme import Theme
@@ -116,16 +119,14 @@ class PptxRenderer(Renderer):
         self.prs.slide_width, self.prs.slide_height = Inches(self.sw), Inches(self.sh)
         self.blank = self.prs.slide_layouts[6]
         self.content_w = self.sw - 2 * PAD_X
+        self.page_links = []
         # 머리글/바닥글 띠가 있으면 그만큼 본문 영역을 줄인다
-        head_h = doc.header.height_mm / 25.4 if doc.header else 0
         foot_h = doc.footer.height_mm / 25.4 if doc.footer else 0
-        self.title_top = max(TITLE_TOP, head_h + 0.15)
-        self.content_top = self.title_top + (CONTENT_TOP - TITLE_TOP)
         self.footer_h = max(FOOTER_H, foot_h + 0.05)
-        self.content_h = self.sh - self.content_top - self.footer_h - 0.15
 
         slides: list[tuple[RPage, str | None, list[list[Sized]], bool]] = []
         for page in doc.pages:
+            self._setup_body(page)
             if page.layout == "cover":
                 slides.append((page, page.title, [], True))
                 continue
@@ -137,6 +138,7 @@ class PptxRenderer(Renderer):
         first_slide: dict[str, object] = {}
         toc_links: list[tuple[object, str]] = []
         for n, (page, title, rows, is_cover) in enumerate(slides, start=1):
+            self._setup_body(page)
             slide = self.prs.slides.add_slide(self.blank)
             first_slide.setdefault(page.id, slide)
             if page.background:
@@ -148,8 +150,8 @@ class PptxRenderer(Renderer):
                 if page.layout == "toc":
                     toc_links += self._toc(slide, page)
                 self._place(slide, rows)
-            if self.doc.page_has_header(page):
-                self._band(slide, self.doc.header, "head", n, total)
+            if header := self.doc.page_header(page):
+                self._band(slide, header, "head", n, total)
             if self.doc.page_has_footer(page):
                 self._band(slide, self.doc.footer, "foot", n, total)
 
@@ -161,6 +163,8 @@ class PptxRenderer(Renderer):
                 shape.click_action.target_slide = target
                 num = shape.text_frame.paragraphs[0].runs[-1]
                 num.text = str(slide_no[id(target)])
+        for shape, target in self.page_links:
+            shape.click_action.target_slide = first_slide[target]
 
         self.prs.core_properties.title = doc.title
         if doc.author:
@@ -169,7 +173,22 @@ class PptxRenderer(Renderer):
         return out
 
     # ================================================================ 배치
+    def _setup_body(self, page: RPage) -> None:
+        band = self.doc.header if page.header is None else self.doc.page_header(page)
+        height = band.height_mm / 25.4 if band else 0
+        self.title_top = max(TITLE_TOP, height + 0.15)
+        self.content_top = self.title_top + (CONTENT_TOP - TITLE_TOP)
+        self.content_h = self.sh - self.content_top - self.footer_h - 0.15
+
     def _measure(self, b: RBlock, width: float) -> Sized:
+        size = self._natural_size(b, width)
+        if b.min_height:
+            size = replace(size, min_h=max(size.min_h, b.min_height), pref_h=max(size.pref_h, b.min_height))
+        return size
+
+    def _natural_size(self, b: RBlock, width: float) -> Sized:
+        if isinstance(b, RLink):
+            return replace(self._natural_size(RText(paragraphs=[Paragraph([Run(b.text)])]), width), block=b)
         if isinstance(b, RHeading):
             h = {1: 0.5, 2: 0.42, 3: 0.36}[b.level]
             return Sized(b, h, h, False)
@@ -225,7 +244,7 @@ class PptxRenderer(Renderer):
                 out.append(b)
                 continue
             title_h = 0.32 if b.title else 0
-            fit = int((self.content_h - title_h) / TABLE_ROW_H) - 2  # 머리글 + 합계 여유
+            fit = max(1, int((self.content_h - title_h) / TABLE_ROW_H) - 2)  # 머리글 + 합계 여유
             if len(b.rows) <= fit:
                 out.append(b)
                 continue
@@ -236,6 +255,7 @@ class PptxRenderer(Renderer):
                     replace(
                         b,
                         rows=rows,
+                        min_height=b.min_height if i == 0 else None,
                         total=b.total if last else None,
                         title=b.title if i == 0 else (f"{b.title} ({self.continued})" if b.title else None),
                     )
@@ -520,6 +540,15 @@ class PptxRenderer(Renderer):
         return base + 2  # 슬라이드는 문서보다 조금 크게
 
     # ================================================================ 블록
+    def _block_link(self, block: RLink, slide, box: Box) -> None:
+        text = self._textbox(slide, box)
+        color = self.theme.colors.primary if block.url or block.page_id else self.theme.colors.text
+        self._para(text.text_frame.paragraphs[0], block.text, size=self.theme.sizes.body, color=color)
+        if block.page_id:
+            self.page_links.append((text, block.page_id))
+        elif block.url:
+            text.click_action.hyperlink.address = block.url
+
     def _block_heading(self, b: RHeading, slide, box: Box) -> None:
         t = self.theme
         size = {1: t.sizes.h1, 2: t.sizes.h2 + 2, 3: t.sizes.h3 + 1}[b.level]
@@ -684,7 +713,7 @@ class PptxRenderer(Renderer):
                 tbl.cell(0, j), h, align=b.aligns[j], bold=True, color=t.table.header_text, bg=t.header_bg
             )
         for i, row in enumerate(body, start=1):
-            bg = t.stripe if b.striped and i % 2 == 0 else None
+            bg = t.stripe if b.striped and i % 2 == 0 else t.colors.background
             for j in range(ncols):
                 self._write_cell(
                     tbl.cell(i, j),
@@ -697,7 +726,8 @@ class PptxRenderer(Renderer):
         if b.total:
             for j, v in enumerate(b.total):
                 self._write_cell(
-                    tbl.cell(nrows - 1, j), v, align=b.aligns[j], bold=True, top=(t.colors.text, 1.25)
+                    tbl.cell(nrows - 1, j), v, align=b.aligns[j], bold=True,
+                    bg=t.colors.background, top=(t.colors.text, 1.25),
                 )
 
     def _block_kv(self, b: RKV, slide, box: Box) -> None:
@@ -741,6 +771,17 @@ class PptxRenderer(Renderer):
             CHART_TYPES[b.chart], Inches(box.x), Inches(y), Inches(box.w), Inches(h), cd
         )
         chart = gf.chart
+        if b.transparent_background:
+            # python-pptx does not expose fills for the chart space or plot area.
+            chart_space = chart._chartSpace
+            chart_props = etree.Element(qn("c:spPr"))
+            etree.SubElement(chart_props, qn("a:noFill"))
+            chart_space.insert_element_before(
+                chart_props, "c:txPr", "c:externalData", "c:printSettings", "c:userShapes", "c:extLst"
+            )
+            plot_props = etree.Element(qn("c:spPr"))
+            etree.SubElement(plot_props, qn("a:noFill"))
+            chart_space.chart.plotArea.insert_element_before(plot_props, "c:extLst")
         chart.font.size = Pt(t.sizes.small + 1)
         chart.font.name = t.fonts.office
         chart.font.color.rgb = _rgb(t.colors.muted)

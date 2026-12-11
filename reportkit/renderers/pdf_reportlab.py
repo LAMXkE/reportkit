@@ -12,7 +12,7 @@ import math
 from io import BytesIO
 from pathlib import Path
 from typing import Any
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape, quoteattr
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
@@ -35,6 +35,7 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+from reportlab.platypus.flowables import _listWrapOn
 from reportlab.platypus.tableofcontents import TableOfContents
 
 from ..band_layout import PImage, layout_band
@@ -50,6 +51,7 @@ from ..ir import (
     RFlex,
     RHeading,
     RImage,
+    RLink,
     RMetrics,
     RPage,
     RSpacer,
@@ -104,7 +106,7 @@ class _DeferredCanvas(Canvas):
 class _Marker(Flowable):
     """크기 0. 목차/책갈피 위치 표시용."""
 
-    def __init__(self, key: str, title: str, level: int, in_toc: bool):
+    def __init__(self, key: str, title: str | None, level: int, in_toc: bool):
         super().__init__()
         self.key, self.title, self.level, self.in_toc = key, title, level, in_toc
         self.width = self.height = 0
@@ -118,7 +120,8 @@ class _Doc(BaseDocTemplate):
         if isinstance(flowable, _Marker):
             c = self.canv
             c.bookmarkPage(flowable.key)
-            c.addOutlineEntry(flowable.title, flowable.key, level=flowable.level - 1, closed=False)
+            if flowable.title is not None:
+                c.addOutlineEntry(flowable.title, flowable.key, level=flowable.level - 1, closed=False)
             if flowable.in_toc:
                 self.notify("TOCEntry", (flowable.level - 1, flowable.title, self.page, flowable.key))
 
@@ -146,11 +149,12 @@ class ReportLabPdfRenderer(Renderer):
 
         templates = []
         for i, page in enumerate(doc.pages):
+            page_mt = doc.page_margin_top_mm(page) * mm
             frame = Frame(
                 ml,
                 mb,
                 self.content_w,
-                ph - mt - mb,
+                ph - page_mt - mb,
                 id=f"f{i}",
                 leftPadding=0,
                 rightPadding=0,
@@ -162,6 +166,7 @@ class ReportLabPdfRenderer(Renderer):
             templates.append(PageTemplate(id="empty", frames=[Frame(ml, mb, self.content_w, ph - mt - mb)]))
 
         toc_targets = {e.target for p in doc.pages for e in p.toc}
+        self.linked_pages = doc.linked_pages
         story: list[Flowable] = []
         for i, page in enumerate(doc.pages):
             if i > 0:
@@ -291,8 +296,8 @@ class ReportLabPdfRenderer(Renderer):
                 self._draw_cover_decor(canv, page)
 
             def overlay(c: Canvas, n: int, total: int) -> None:
-                if self.doc.page_has_header(page):
-                    self._draw_band(c, self.doc.header, "head", n, total)
+                if header := self.doc.page_header(page):
+                    self._draw_band(c, header, "head", n, total)
                 if self.doc.page_has_footer(page):
                     self._draw_band(c, self.doc.footer, "foot", n, total)
 
@@ -360,7 +365,7 @@ class ReportLabPdfRenderer(Renderer):
         t = self.theme
         margin = self.doc.setup.margin_mm * mm
         logo = self.doc.logo
-        top = self.ph - self.doc.margin_top_mm * mm
+        top = self.ph - self.doc.page_margin_top_mm(page) * mm
         canv.saveState()
         if logo:
             lh = 14 * mm
@@ -381,9 +386,11 @@ class ReportLabPdfRenderer(Renderer):
 
     # ================================================================ 페이지 내용
     def _page(self, page: RPage, toc_targets: set[str]) -> list[Flowable]:
-        if page.layout == "cover":
-            return self._cover(page)
         out: list[Flowable] = []
+        if page.id in self.linked_pages and (not page.title or page.layout != "default"):
+            out.append(_Marker(page.id, None, 1, False))
+        if page.layout == "cover":
+            return out + self._cover(page)
         if page.title:
             if page.layout != "toc":
                 out.append(_Marker(page.id, page.title, 1, page.id in toc_targets))
@@ -415,20 +422,28 @@ class ReportLabPdfRenderer(Renderer):
         if self.doc.subtitle:
             out += [Paragraph(escape(self.doc.subtitle), self.st["cover_sub"]), Spacer(1, 8 * mm)]
         for b in page.blocks:
-            out += self.dispatch(b, min(self.content_w, 140 * mm), set())
+            out += self._sized_block(b, min(self.content_w, 140 * mm), set())
         return out
+
+    def _sized_block(self, block, width: float, toc_targets: set[str]) -> list[Flowable]:
+        items = self.dispatch(block, width, toc_targets)
+        if block.min_height:
+            _, height = _listWrapOn(_unwrap(items), width, None)
+            if height < block.min_height * inch:
+                items.append(Spacer(1, block.min_height * inch - height))
+        return items
 
     def _row(self, row: list, toc_targets: set[str]) -> list[Flowable]:
         if len(row) == 1:
             b = row[0]
-            items = self.dispatch(b, self.content_w * b.width, toc_targets)
+            items = self._sized_block(b, self.content_w * b.width, toc_targets)
             if b.width < 0.999:  # 혼자 있는 좁은 블록은 왼쪽 정렬 표로 감싼다
                 items = [self._layout_table([_unwrap(items)], [self.content_w * b.width])]
             return items + [Spacer(1, 4.5 * mm)]
         total = sum(b.width for b in row)
         avail = self.content_w - CELL_GAP * (len(row) - 1)
         widths = [avail * b.width / max(total, 1.0) for b in row]
-        cells = [_unwrap(self.dispatch(b, w, toc_targets)) for b, w in zip(row, widths, strict=True)]
+        cells = [_unwrap(self._sized_block(b, w, toc_targets)) for b, w in zip(row, widths, strict=True)]
         col_w = [w + (CELL_GAP if i < len(row) - 1 else 0) for i, w in enumerate(widths)]
         return [self._layout_table(cells, col_w), Spacer(1, 4.5 * mm)]
 
@@ -450,6 +465,13 @@ class ReportLabPdfRenderer(Renderer):
     # ================================================================ 블록
     def _markup(self, p: RParagraph) -> str:
         return "".join(f"<b>{escape(r.text)}</b>" if r.bold else escape(r.text) for r in p.runs)
+
+    def _block_link(self, block: RLink, width: float, targets: set[str]) -> list[Flowable]:
+        destination = f"#{block.page_id}" if block.page_id else block.url
+        text = escape(block.text)
+        if destination:
+            text = f"<link href={quoteattr(destination)} color={quoteattr(self.theme.colors.primary)}><u>{text}</u></link>"
+        return [Paragraph(text, self.st["body"])]
 
     def _block_heading(self, b: RHeading, width: float, toc_targets: set[str]) -> list[Flowable]:
         out: list[Flowable] = []
@@ -596,6 +618,7 @@ class ReportLabPdfRenderer(Renderer):
         tbl = Table(data, colWidths=col_w, repeatRows=1, hAlign="LEFT")
         cmds: list[tuple] = [
             ("BACKGROUND", (0, 0), (-1, 0), _c(t.header_bg)),
+            ("BACKGROUND", (0, 1), (-1, -1), _c(t.colors.background)),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("LEFTPADDING", (0, 0), (-1, -1), 2.5 * mm),
             ("RIGHTPADDING", (0, 0), (-1, -1), 2.5 * mm),

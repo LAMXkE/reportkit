@@ -12,9 +12,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from . import schema as S
 from .expr import Evaluator, ExpressionError
@@ -40,6 +41,7 @@ from .ir import (
     RDivider,
     RHeading,
     RImage,
+    RLink,
     RMetric,
     RMetrics,
     RPage,
@@ -182,11 +184,11 @@ class Resolver:
         self.warnings: list[str] = []
         self.fmt: str | None = None
         self._img_cache: dict[str, ImageData] = {}
-        self._bg_include_cover = False
         self._toc_depth = {p.id: p.toc_depth for p in tpl.pages if p.layout == "toc"}
         self._block_fns: dict[str, Callable[[Any, Ctx], RBlock | None]] = {
             "heading": self._heading,
             "text": self._text,
+            "link": self._link,
             "metrics": self._metrics,
             "table": self._table,
             "chart": self._chart,
@@ -243,9 +245,15 @@ class Resolver:
                 if not self._safe(lambda: self.ev.truthy(page.when, pctx), where):
                     continue
                 rpage = self._page(page, pid, pctx)
+                if isinstance(page.header, (str, S.Band)):
+                    rpage.header = self._safe(
+                        lambda spec=page.header, context=pctx: self._page_header(spec, header, context),
+                        f"{where} header",
+                    )
                 rpage.background = self._safe(lambda: self._page_background(page, pctx, doc_bg), where)
                 out_pages.append(rpage)
         self._fill_toc(out_pages)
+        self._resolve_links(out_pages)
 
         return Document(
             id=meta.id,
@@ -299,6 +307,8 @@ class Resolver:
                     continue
                 self._safe(lambda: self._apply_size(rb, b), where)
                 rb.id = b.id
+                rb.min_height = b.min_height
+                rb.source_index = i
                 blocks.append(rb)
         return blocks
 
@@ -331,7 +341,7 @@ class Resolver:
             subtitle=self._safe(lambda: self.ev.text(page.subtitle, ctx), f"page '{pid}' subtitle"),
             layout=page.layout,
             blocks=blocks,
-            show_header=page.header,
+            show_header=page.header is not False,
             show_footer=page.footer,
         )
 
@@ -361,6 +371,18 @@ class Resolver:
             }
             for i, it in enumerate(items)
         ]
+
+    def _resolve_links(self, pages: list[RPage]) -> None:
+        targets = {}
+        for page in pages:
+            targets.setdefault(page.source_id, page.id)
+        targets.update({page.id: page.id for page in pages})
+        for page in pages:
+            for block in walk_blocks(page.blocks):
+                if isinstance(block, RLink) and block.target.startswith("#"):
+                    block.page_id = targets.get(block.target[1:])
+                    if block.page_id is None:
+                        self.warnings.append(f"[page '{page.id}'] 링크 대상이 출력되지 않습니다: {block.target}")
 
     # ---- 목차
     def _fill_toc(self, pages: list[RPage]) -> None:
@@ -406,7 +428,20 @@ class Resolver:
             raise ResolveError(f"{name}: {v} 는 범위({minimum}~{maximum}) 밖")
         return v
 
-    def _band(self, spec: S.Band | str | None, ctx: Ctx, kind: str) -> RBand | None:
+    def _page_header(self, override: S.Band | str, inherited: RBand | None, ctx: Ctx) -> RBand:
+        if isinstance(override, str):
+            override = S.Band(right=override)
+        parent = self.tpl.header
+        if isinstance(parent, str):
+            parent = S.Band(right=parent)
+        fields = {key: getattr(override, key) for key in override.model_fields_set}
+        spec = (parent or S.Band()).model_copy(update=fields)
+        return self._band(spec, ctx, "header", inherited=inherited, overrides=fields)
+
+    def _band(
+        self, spec: S.Band | str | None, ctx: Ctx, kind: str, *,
+        inherited: RBand | None = None, overrides: Collection[str] = (),
+    ) -> RBand | None:
         if spec is None:
             if kind == "header":
                 return None
@@ -414,20 +449,28 @@ class Resolver:
         elif isinstance(spec, str):
             spec = S.Band(right=spec) if kind == "header" else S.Band(left=spec, right="{page} / {pages}")
         t = self.theme
-        background = self.ev.text(spec.background, ctx) or None
-        image = self._img(spec.image, ctx)
+        def dynamic(key: str, resolve: Callable) -> Any:
+            if inherited is not None and key not in overrides:
+                return getattr(inherited, key)
+            return resolve(getattr(spec, key), ctx)
+
+        background = dynamic("background", self.ev.text) or None
+        image = dynamic("image", self._img)
         filled = bool(background or image)
         font_size = (
             self._number(spec.font_size, ctx, f"{kind}.font_size") if spec.font_size is not None else None
         )
-        color = self.ev.text(spec.color, ctx) or ("#FFFFFF" if filled else t.colors.muted)
+        explicit_color = dynamic("color", self.ev.text) if spec.color is not None else None
+        color = explicit_color or ("#FFFFFF" if filled else t.colors.muted)
         font_size = font_size or t.sizes.small - 0.5
-        logo = self._img(spec.logo, ctx)
+        logo = dynamic("logo", self._img)
         logo_h = self._number(spec.logo_height_mm, ctx, f"{kind}.logo_height_mm", minimum=1)
-        left, center, right = (self.ev.text(x, ctx) for x in (spec.left, spec.center, spec.right))
+        left, center, right = (dynamic(key, self.ev.text) for key in ("left", "center", "right"))
 
         if spec.items is not None:
-            items = self._band_items(spec.items, ctx, kind, color, font_size)
+            items = inherited.items if inherited and "items" not in overrides else self._band_items(
+                spec.items, ctx, kind, color, font_size
+            )
             justify, align, gap = spec.justify, spec.align, spec.gap
         else:
             items = _legacy_band_items(
@@ -519,15 +562,14 @@ class Resolver:
         color = self.ev.text(spec.color, ctx) or None
         if img is None and not color:
             return None
-        bg = RBackground(image=img, color=color, fit=spec.fit)
-        self._bg_include_cover = spec.include_cover
-        return bg
+        return RBackground(image=img, color=color, fit=spec.fit)
 
     def _page_background(self, page: S.Page, ctx: Ctx, doc_bg: RBackground | None) -> RBackground | None:
         if page.background is False:
             return None
         if page.background is None or page.background is True:
-            if page.layout == "cover" and not self._bg_include_cover:
+            spec = self.tpl.background
+            if page.layout == "cover" and not (isinstance(spec, S.Background) and spec.include_cover):
                 return None
             return doc_bg
         return self._background(page.background, ctx)
@@ -559,6 +601,16 @@ class Resolver:
     # ---- 블록별
     def _heading(self, b: S.HeadingBlock, ctx: Ctx) -> RHeading:
         return RHeading(text=self.ev.text(b.text, ctx) or "", level=b.level)
+
+    def _link(self, b: S.LinkBlock, ctx: Ctx) -> RLink:
+        target = (self.ev.text(b.target, ctx) or "").strip()
+        text = self.ev.text(b.text, ctx) or target
+        if target.startswith("#") and len(target) > 1:
+            return RLink(text=text, target=target)
+        parsed = urlsplit(target)
+        if parsed.scheme in ("https", "http") and parsed.hostname:
+            return RLink(text=text, target=target, url=target)
+        raise ResolveError("링크 대상은 #페이지-id 또는 http://·https:// 주소여야 합니다.")
 
     def _text(self, b: S.TextBlock, ctx: Ctx) -> RText | None:
         text = self.ev.text(b.text, ctx) or ""
@@ -680,6 +732,7 @@ class Resolver:
             value_format=self.ev.text(b.value_format, ctx),
             show_values=b.show_values,
             legend=legend,
+            transparent_background=b.transparent_background,
         )
 
     def _image(self, b: S.ImageBlock, ctx: Ctx) -> RImage | None:

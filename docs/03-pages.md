@@ -162,7 +162,22 @@ toc_depth: 2      # 1: 페이지 제목만, 2: 페이지 안 heading(level 1~2)�
 | XLSX | — | 해당 워크시트의 셀로 이동 |
 | HWPX | — | 문서 안의 책갈피로 이동 |
 
-## 페이지별 머리글·바닥글·배경 끄기
+## 페이지별 머리글·바닥글·배경
+
+페이지의 `header`에 객체를 지정하면 해당 필드만 문서의 머리글 설정을 덮어씁니다. 예를 들어 문서에 정의한 로고, 배경색, 오른쪽 쪽 번호를 상속하면서 왼쪽과 가운데 문구를 바꿀 수 있습니다.
+
+```yaml
+id: region
+repeat: { over: regions, as: region }
+header:
+  left: "{{ region.name }} 실적"
+  center: null
+```
+
+- `header: true` 또는 생략은 문서 설정을 상속합니다. `header: false`는 이 페이지의 머리글을 숨깁니다.
+- `header: 분기 실적`처럼 문자열을 쓰면 오른쪽 문구를 바꿉니다. 문구를 비울 때는 그 필드에 `null`이나 빈 문자열을 씁니다.
+- 문구에 데이터 표현식과 `{page}`, `{pages}`를 쓸 수 있습니다. 반복 페이지에 지정한 표현식에서는 현재 반복 항목도 참조할 수 있습니다.
+- 표지에서 머리글을 표시하려면 `show_on_cover: true`를 설정합니다. Chrome PDF에서 페이지별 머리글을 쓰려면 Chromium 131 이상이 필요합니다.
 
 ```yaml
 id: full_bleed_chart

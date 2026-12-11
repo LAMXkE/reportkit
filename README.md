@@ -6,13 +6,15 @@ YAML로 리포트를 설계하고 JSON으로 데이터를 넣어 **HTML · PDF �
 - 같은 템플릿에서 언어별 번역 YAML을 선택해 출력
 - 파일 단위 재사용: 페이지·블록 include, 변수를 넘기는 컴포넌트(`with`)
 - 출력 포맷 제한: 리포트별 허용 포맷, 페이지·블록별 출력 포맷 지정
-- 블록: 제목, 문단, KPI 카드, 표(정렬·계산 컬럼·합계), 차트 7종, 이미지, kv, 여백, 구분선
+- 블록: 제목, 문단, 하이퍼링크, KPI 카드, 표(정렬·계산 컬럼·합계), 차트 7종, 이미지, kv, 여백, 구분선
 - CSS flex 방식 배치: 본문 `flex` 블록(중첩 가능), 머리글/바닥글 `items`
 - 목차(실제 쪽 번호·링크), 머리글/바닥글(로고·배경 이미지·쪽 번호), 배경 이미지·워터마크
 - PPTX는 네이티브 차트(편집 가능), 슬라이드 크기에 맞춰 자동 배치·분할
 - PDF는 브라우저 없이 생성 (ReportLab). Linux 서버·컨테이너에 적합
 
 ## 시작하기
+
+Windows에서는 릴리즈 ZIP의 **ReportKit.exe**를 실행해 템플릿을 편집하고 6개 형식으로 내보낼 수 있습니다. [Windows 실행 안내](docs/12-windows.md)
 
 Python 3.12 이상이 필요합니다. 저장소 루트에서 아래 명령을 실행하면 기본 출력에 필요한 Python 라이브러리가 함께 설치됩니다.
 
@@ -23,6 +25,13 @@ reportkit render my-report/report.yaml -d my-report/data.json -f all -o my-repor
 ```
 
 엑셀과 한글 파일만 만들 때는 `-f xlsx -f hwpx`를 사용합니다.
+
+브라우저 편집기에서 워터마크, 목차, 링크와 블록을 배치하고 미리 볼 수 있습니다. [편집기 사용법](docs/08-cli-api.md#edit)
+
+```bash
+reportkit edit
+reportkit edit examples/monthly_sales/report.yaml
+```
 
 Linux에서 PDF에 한글 글꼴을 넣으려면 나눔 고딕 설치를 권장합니다. Windows는 설치된 맑은 고딕을 자동으로 찾습니다.
 Windows에서는 `scripts\windows_test.bat`를 더블클릭하면 설치·테스트·샘플 출력이 한 번에 실행됩니다.

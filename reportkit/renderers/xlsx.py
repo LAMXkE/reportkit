@@ -27,6 +27,7 @@ from ..ir import (
     RFlex,
     RHeading,
     RImage,
+    RLink,
     RMetrics,
     RPage,
     RSpacer,
@@ -200,9 +201,7 @@ class XlsxRenderer(Renderer):
                         self._format(font_color=self.theme.colors.primary, underline=1),
                         string=label,
                     ):
-                        raise ValueError(
-                            f"Could not write table of contents link in worksheet {sheet.name!r}"
-                        )
+                        raise ValueError(f"Could not write internal link in worksheet {sheet.name!r}")
             if self.chart_sheet is not None:
                 self._print_setup(self.chart_sheet)
 
@@ -273,9 +272,9 @@ class XlsxRenderer(Renderer):
         page_width = doc.paper_mm[0]
         band_options = {"margin": min(0.3, margin / 2)}
         top = bottom = margin
-        if page is not None and doc.page_has_header(page):
-            sheet.set_header(_print_band(doc.header, page_width, doc.setup.margin_mm), band_options)
-            top = doc.margin_top_mm / 25.4
+        if page is not None and (header := doc.page_header(page)):
+            sheet.set_header(_print_band(header, page_width, doc.setup.margin_mm), band_options)
+            top = doc.page_margin_top_mm(page) / 25.4
         if page is not None and doc.page_has_footer(page):
             sheet.set_footer(_print_band(doc.footer, page_width, doc.setup.margin_mm), band_options)
             bottom = doc.margin_bottom_mm / 25.4
@@ -317,10 +316,26 @@ class XlsxRenderer(Renderer):
             self.toc_links.append((sheet, row, entry.target, label))
             row = self._line(sheet, row, label)
         for block in blocks:
-            row = self.dispatch(block, sheet, row) + 1
+            end = self.dispatch(block, sheet, row)
+            if block.min_height:
+                height = sum(
+                    sheet.row_sizes.get(i, (sheet.default_row_height,))[0] for i in range(row, end)
+                )
+                end += math.ceil(max(0, block.min_height * 96 - height) / ROW_PIXELS)
+            row = end + 1
         last_row = max(0, row - (2 if blocks else 1))
         _check_range(sheet, last_row, self.columns - 1)
         sheet.print_area(0, 0, last_row, self.columns - 1)
+
+    def _block_link(self, block: RLink, sheet, row):
+        end = self._line(sheet, row, block.text)
+        if block.page_id:
+            self.toc_links.append((sheet, row, block.page_id, block.text))
+        elif block.url and sheet.write_url(
+            row, 0, block.url, self._format(font_color=self.theme.colors.primary, underline=1), string=block.text,
+        ):
+            raise ValueError(f"Could not write URL in worksheet {sheet.name!r}")
+        return end
 
     def _block_heading(self, block: RHeading, sheet, row):
         if block.anchor:
@@ -393,6 +408,7 @@ class XlsxRenderer(Renderer):
         return row
 
     def _block_table(self, block: RTable, sheet, row):
+        background = self.theme.colors.background
         if block.title:
             row = self._line(sheet, row, block.title, bold=True)
         for col, text in enumerate(block.header):
@@ -408,13 +424,14 @@ class XlsxRenderer(Renderer):
         self._wrap_row(sheet, row, [(text, 1) for text in block.header], self.theme.sizes.body)
         row += 1
         for i, values in enumerate(block.rows):
-            props = {"bg_color": self.theme.stripe} if block.striped and i % 2 else {}
+            color = self.theme.stripe if block.striped and i % 2 else background
             cells = block.cells[i] if i < len(block.cells) else []
-            self._table_row(block, sheet, row, values, cells, **props)
+            self._table_row(block, sheet, row, values, cells, bg_color=color)
             row += 1
         if not block.rows:
             row = self._line(
-                sheet, row, self._localized("데이터 없음", "No data"), font_color=self.theme.colors.muted
+                sheet, row, self._localized("데이터 없음", "No data"),
+                font_color=self.theme.colors.muted, bg_color=background,
             )
         if block.total is not None:
             self._table_row(
@@ -424,6 +441,7 @@ class XlsxRenderer(Renderer):
                 block.total,
                 block.total_cells or [],
                 bold=True,
+                bg_color=background,
                 top=1,
                 top_color=self.theme.colors.border,
             )
@@ -486,6 +504,9 @@ class XlsxRenderer(Renderer):
         for i, category in enumerate(block.categories, start + 2):
             self._cell(data, i, 0, category)
         chart = self.workbook.add_chart(CHART_TYPES[block.chart])
+        if block.transparent_background:
+            chart.set_chartarea({"fill": {"none": True}})
+            chart.set_plotarea({"fill": {"none": True}})
         if block.title:
             chart.set_title({"name": [data.name, start, 0]})
         pie = block.chart in {"pie", "donut"}

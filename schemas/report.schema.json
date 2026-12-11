@@ -735,6 +735,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "chart",
           "title": "Type",
@@ -783,6 +797,12 @@
           "default": 3.0,
           "title": "Height",
           "type": "number"
+        },
+        "transparent_background": {
+          "default": false,
+          "description": "차트 영역과 그리기 영역의 배경을 투명하게 표시.",
+          "title": "Transparent Background",
+          "type": "boolean"
         },
         "value_format": {
           "anyOf": [
@@ -1011,6 +1031,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "divider",
           "title": "Type",
@@ -1127,6 +1161,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "flex",
           "title": "Type",
@@ -1179,6 +1227,7 @@
                 "heading": "#/$defs/HeadingBlock",
                 "image": "#/$defs/ImageBlock",
                 "kv": "#/$defs/KVBlock",
+                "link": "#/$defs/LinkBlock",
                 "metrics": "#/$defs/MetricsBlock",
                 "spacer": "#/$defs/SpacerBlock",
                 "table": "#/$defs/TableBlock",
@@ -1192,6 +1241,9 @@
               },
               {
                 "$ref": "#/$defs/TextBlock"
+              },
+              {
+                "$ref": "#/$defs/LinkBlock"
               },
               {
                 "$ref": "#/$defs/MetricsBlock"
@@ -1333,6 +1385,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "heading",
           "title": "Type",
@@ -1459,6 +1525,20 @@
           ],
           "default": null,
           "title": "Grow"
+        },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
         },
         "type": {
           "const": "image",
@@ -1621,6 +1701,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "kv",
           "title": "Type",
@@ -1640,6 +1734,145 @@
         "items"
       ],
       "title": "KVBlock",
+      "type": "object"
+    },
+    "LinkBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "when": {
+          "default": null,
+          "title": "When"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BlockRepeat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            {
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
+            }
+          ],
+          "default": null
+        },
+        "with": {
+          "additionalProperties": true,
+          "title": "With",
+          "type": "object"
+        },
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "html",
+                  "pdf",
+                  "docx",
+                  "pptx",
+                  "xlsx",
+                  "hwpx"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formats"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grow"
+        },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
+        "type": {
+          "const": "link",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text",
+        "target"
+      ],
+      "title": "LinkBlock",
       "type": "object"
     },
     "MetricsBlock": {
@@ -1744,6 +1977,20 @@
           ],
           "default": null,
           "title": "Grow"
+        },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
         },
         "type": {
           "const": "metrics",
@@ -1888,9 +2135,39 @@
           "type": "integer"
         },
         "header": {
-          "default": true,
-          "title": "Header",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Band"
+                }
+              ],
+              "default": true,
+              "description": "문서 머리글 상속, 표시 끄기, 또는 이 페이지에서 덮어쓸 머리글 설정.",
+              "title": "Header"
+            },
+            {
+              "type": "object",
+              "required": [
+                "include"
+              ],
+              "properties": {
+                "include": {
+                  "type": "string",
+                  "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                }
+              },
+              "additionalProperties": true
+            }
+          ],
+          "description": "문서 머리글 상속, 표시 끄기, 또는 이 페이지에서 덮어쓸 머리글 설정.",
+          "default": true
         },
         "footer": {
           "default": true,
@@ -1946,6 +2223,7 @@
                     "heading": "#/$defs/HeadingBlock",
                     "image": "#/$defs/ImageBlock",
                     "kv": "#/$defs/KVBlock",
+                    "link": "#/$defs/LinkBlock",
                     "metrics": "#/$defs/MetricsBlock",
                     "spacer": "#/$defs/SpacerBlock",
                     "table": "#/$defs/TableBlock",
@@ -1959,6 +2237,9 @@
                   },
                   {
                     "$ref": "#/$defs/TextBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/LinkBlock"
                   },
                   {
                     "$ref": "#/$defs/MetricsBlock"
@@ -2284,6 +2565,20 @@
           "default": null,
           "title": "Grow"
         },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
+        },
         "type": {
           "const": "spacer",
           "title": "Type",
@@ -2403,6 +2698,20 @@
           ],
           "default": null,
           "title": "Grow"
+        },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
         },
         "type": {
           "const": "table",
@@ -2627,6 +2936,20 @@
           ],
           "default": null,
           "title": "Grow"
+        },
+        "min_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "블록의 최소 높이(인치).",
+          "title": "Min Height"
         },
         "type": {
           "const": "text",
