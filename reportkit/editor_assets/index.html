@@ -6,6 +6,8 @@
   <title>ReportKit 편집기</title>
   <link rel="stylesheet" href="editor.css">
   <script src="block-options.js" defer></script>
+  <script src="grid-dnd.js" defer></script>
+  <script src="proof.js" defer></script>
   <script src="editor.js" defer></script>
 </head>
 <body>
@@ -27,7 +29,10 @@
       <div class="panel-heading"><h2 id="pages-title">페이지</h2><span id="page-count" class="muted"></span></div>
       <div id="page-tools" class="page-tools">
         <label>보고서 제목<input id="report-title"></label>
-        <button id="add-page" type="button">+ 페이지 추가</button>
+        <div class="row-actions page-add-actions">
+          <button id="add-page" type="button">+ 페이지 추가</button>
+          <button id="add-subpage" type="button" disabled>+ 하위 페이지</button>
+        </div>
         <div class="row-actions">
           <button id="add-toc" type="button">+ 목차</button>
           <button id="include-page" type="button">YAML 포함…</button>
@@ -42,16 +47,42 @@
     </nav>
     <section class="preview" aria-labelledby="preview-title">
       <div class="preview-toolbar">
-        <div><h2 id="preview-title">미리보기</h2><span id="preview-count" class="muted"></span></div>
+        <div><h2 id="preview-title">편집 화면</h2><span id="preview-count" class="muted"></span></div>
         <div class="view-controls">
+          <label>형식<select id="preview-format" aria-describedby="preview-format-hint"></select></label>
+          <span id="preview-format-hint" class="muted">편집용 근사 배치</span>
+          <button id="open-proof" type="button" disabled>출력 미리보기</button>
           <label id="instance-control" hidden>반복 페이지<select id="instance"></select></label>
+          <div class="grid-controls" role="group" aria-label="그리드 스냅 설정">
+            <button id="toggle-grid" type="button" class="toolbar-toggle" aria-pressed="true" title="페이지 그리드 안내선 표시">그리드</button>
+            <select id="grid-cols" aria-label="그리드 칸 수" title="그리드 칸 수">
+              <option value="12" selected>12칸</option>
+              <option value="6">6칸</option>
+              <option value="4">4칸</option>
+              <option value="3">3칸</option>
+              <option value="2">2칸</option>
+            </select>
+            <button id="toggle-snap" type="button" class="toolbar-toggle" aria-pressed="true" title="자석처럼 그리드에 맞추기 (드래그 중 Alt 키로 일시 해제)">자석</button>
+          </div>
           <label>배율<select id="zoom"><option value="fit">맞춤</option><option>100%</option><option>75%</option><option>50%</option></select></label>
         </div>
+      </div>
+      <div id="block-palette" class="block-palette" aria-label="블록 팔레트" hidden>
+        <div class="palette-items"></div>
+      </div>
+      <div id="component-palette" class="block-palette component-palette" aria-label="컴포넌트 팔레트" hidden>
+        <span class="palette-label">컴포넌트</span>
+        <div class="palette-items"></div>
       </div>
       <div id="preview-canvas" class="preview-canvas">
         <p id="preview-empty" class="preview-empty">미리보기를 불러오는 중입니다.</p>
         <div id="paper" hidden>
           <iframe id="preview-frame" title="리포트 HTML 미리보기" sandbox="allow-same-origin"></iframe>
+          <div id="grid-overlay" class="grid-overlay" hidden>
+            <div class="grid-columns" aria-hidden="true"></div>
+            <div class="grid-handles"></div>
+            <div class="grid-snap-layer" aria-hidden="true"></div>
+          </div>
         </div>
       </div>
       <div class="status">
@@ -77,6 +108,30 @@
       <button id="confirm-save" type="button">저장</button>
     </div>
   </dialog>
+  <dialog id="proof-dialog" aria-labelledby="proof-title">
+    <div class="proof-bar">
+      <h2 id="proof-title">출력 미리보기</h2>
+      <select id="proof-format" aria-label="출력 미리보기 형식"></select>
+      <div id="proof-nav" hidden>
+        <button id="proof-prev" type="button">이전</button>
+        <input id="proof-number" aria-label="쪽 번호" type="number" min="1">
+        <span id="proof-total"></span>
+        <button id="proof-next" type="button">다음</button>
+        <select id="proof-zoom" aria-label="출력 배율">
+          <option value="fit">한 쪽 맞춤</option><option value="width">폭 맞춤</option>
+          <option value="1.5">150%</option><option value="2">200%</option>
+        </select>
+      </div>
+      <a id="proof-download" hidden>원본 다운로드</a>
+      <button id="proof-retry" type="button" hidden>다시 시도</button>
+      <button type="button" id="proof-close" autofocus>닫기</button>
+    </div>
+    <p id="proof-status" role="status"></p>
+    <div id="proof-view">
+      <img id="proof-image" hidden alt="">
+      <iframe id="proof-html" sandbox="" title="실제 HTML 출력" hidden></iframe>
+    </div>
+  </dialog>
   <dialog id="export-dialog" aria-labelledby="export-title">
     <h2 id="export-title">보고서 내보내기</h2>
     <label>출력 형식<select id="export-format"></select></label>
@@ -88,12 +143,34 @@
   </dialog>
   <dialog id="include-dialog" aria-labelledby="include-title">
     <h2 id="include-title">YAML 포함</h2>
+    <div id="include-components" class="include-components" hidden>
+      <span class="palette-label">발견된 컴포넌트</span>
+      <div id="include-component-chips" class="component-chips"></div>
+    </div>
     <label>YAML 파일 경로<input id="include-path" placeholder="pages/summary.yaml" required></label>
+    <label id="include-subpage-row" class="compact-toggle" hidden>
+      <input id="include-as-subpage" type="checkbox">
+      현재 페이지의 하위 페이지로 붙이기
+    </label>
     <p class="hint">경로는 보고서 YAML이 있는 폴더 기준입니다.</p>
     <p id="include-error" class="hint" role="alert" hidden></p>
     <div class="row-actions">
       <button id="cancel-include" type="button">취소</button>
       <button id="confirm-include" type="button">포함</button>
+    </div>
+  </dialog>
+  <dialog id="component-dialog" aria-labelledby="component-title">
+    <h2 id="component-title">컴포넌트로 저장</h2>
+    <label>컴포넌트 이름<input id="component-name" placeholder="예: kpi_card, target_alert" required></label>
+    <label id="component-link-row" class="compact-toggle">
+      <input id="component-link" type="checkbox" checked>
+      <span id="component-link-label">현재 블록을 이 컴포넌트(include)로 연결</span>
+    </label>
+    <p id="component-hint" class="hint">저장된 컴포넌트는 재사용 팔레트에 추가됩니다.</p>
+    <p id="component-error" class="hint" role="alert" hidden></p>
+    <div class="row-actions">
+      <button id="cancel-component" type="button">취소</button>
+      <button id="confirm-component" type="button">저장</button>
     </div>
   </dialog>
 </body>

@@ -9,7 +9,7 @@ YAML로 리포트를 설계하고 JSON으로 데이터를 넣어 **HTML · PDF �
 - 블록: 제목, 문단, 하이퍼링크, KPI 카드, 표(정렬·계산 컬럼·합계), 차트 7종, 이미지, kv, 여백, 구분선
 - CSS flex 방식 배치: 본문 `flex` 블록(중첩 가능), 머리글/바닥글 `items`
 - 목차(실제 쪽 번호·링크), 머리글/바닥글(로고·배경 이미지·쪽 번호), 배경 이미지·워터마크
-- PPTX는 네이티브 차트(편집 가능), 슬라이드 크기에 맞춰 자동 배치·분할
+- PPTX는 슬라이드 크기에 맞춰 자동 배치·분할하며, [범례와 범주가 잘릴 위험이 큰 경우](docs/07-output.md#페이지-경계와-차트-글자)를 제외하고 편집 가능한 차트를 사용합니다.
 - PDF는 브라우저 없이 생성 (ReportLab). Linux 서버·컨테이너에 적합
 
 ## 시작하기
@@ -21,12 +21,15 @@ Python 3.12 이상이 필요합니다. 저장소 루트에서 아래 명령을 �
 ```bash
 python -m pip install -e .
 reportkit init my-report
+reportkit validate my-report/report.yaml -d my-report/data.json --strict
 reportkit render my-report/report.yaml -d my-report/data.json -f all -o my-report/out
 ```
 
 엑셀과 한글 파일만 만들 때는 `-f xlsx -f hwpx`를 사용합니다.
+AI나 자동화 도구에서는 `validate`, `pages`, `render`에 [`--json`](docs/08-cli-api.md#validate--init--schema)을 붙여 결과를 읽을 수 있습니다.
 
 브라우저 편집기에서 워터마크, 목차, 링크와 블록을 배치하고 미리 볼 수 있습니다. [편집기 사용법](docs/08-cli-api.md#edit)
+쪽 나눔과 슬라이드 배치는 [출력 미리보기](docs/08-cli-api.md#출력-미리보기)에서 확인하세요. Office와 한글 파일의 인쇄 미리보기에는 로컬 변환 앱이 필요합니다.
 
 ```bash
 reportkit edit

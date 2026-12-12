@@ -82,11 +82,25 @@ reportkit edit report.yaml -d data.json
 - 블록 속성에서 지표의 열 수·숫자 형식·증감 표시, 표의 열·계산식·합계·정렬, 차트의 계열·색·범례·값 라벨, 이미지 배치, 문단 스타일과 표시 조건·반복을 설정합니다.
 - 지표와 항목 목록은 **데이터 연결**에서 표현식을 설정하거나 **직접 입력**에서 항목별 폼을 사용합니다. 표와 차트 원본 데이터는 JSON으로 입력하거나 표현식으로 연결합니다. 이미지에는 YAML 기준 상대 경로를 입력합니다.
 - `-d`를 생략하면 템플릿 옆의 `data.json`을 사용합니다. **미리보기 갱신**으로 JSON을 다시 읽습니다.
+- **편집 화면**에서 형식을 고르면 해당 형식에 포함되는 페이지와 블록만 표시합니다. 이 화면은 드래그를 위한 HTML 근사 배치입니다.
 - **YAML 사본 저장**은 원본과 같은 폴더에 `report.edited.yaml`을 만듭니다. 같은 이름이 있으면 번호를 붙입니다. 단일 항목 `include`는 가능하면 유지하고 변경점은 사본의 참조 아래에 적습니다. 여러 항목을 한 번에 포함한 경우 전체가 기존 순서 그대로 있으면 참조를 유지하며, 일부를 편집하거나 이동하면 그 항목들이 사본에 직접 들어갑니다. YAML 주석과 서식은 생략됩니다.
-- 사본을 `reportkit edit`로 다시 열거나 `reportkit render`로 출력합니다. 화면은 HTML을 미리 보여줍니다. PDF의 쪽 나눔이나 PPTX의 슬라이드 배치는 해당 포맷에서 결정됩니다.
+- 사본을 `reportkit edit`로 다시 열거나 `reportkit render`로 출력합니다.
 - **내보내기**에서 형식을 고르면 현재 편집 내용을 반영해 다운로드합니다. **전체 형식 (ZIP)**은 6개 출력물을 한 파일에 담습니다.
 
 편집기는 이 컴퓨터에서만 접속할 수 있습니다. `--no-browser`로 자동 열기를 끄고 터미널에 표시된 주소를 직접 열 수 있습니다. 터미널에서 Ctrl+C를 누르면 편집기가 종료됩니다.
+
+#### 출력 미리보기
+
+**출력 미리보기**를 누르면 현재 편집 내용과 선택한 언어·프로필로 실제 파일을 만듭니다. 창 안에서 형식을 바꾸거나 쪽 번호, 좌우 방향키, 배율을 사용하세요. **원본 다운로드**는 미리보기에 사용한 파일을 다시 생성하지 않고 그대로 저장합니다.
+
+| 형식 | 표시 기준 |
+|---|---|
+| HTML | 내보낸 HTML 전체를 브라우저에서 표시합니다. 창 너비에 따라 줄바꿈이 달라집니다. |
+| PDF | 내보낸 PDF의 각 쪽을 이미지로 표시합니다. |
+| DOCX · PPTX · XLSX | Windows에서 Word · PowerPoint · Excel의 PDF 변환 결과를 표시합니다. Excel은 인쇄 영역과 배율이 적용됩니다. |
+| HWPX | Windows용 한글에서 변환한 PDF를 표시합니다. 한글에서 임시 파일 접근 확인을 요청할 수 있습니다. |
+
+Office 변환을 사용할 수 없으면 PATH의 LibreOffice를 시도합니다(HWPX 제외). 사용한 앱 이름은 화면에 표시됩니다. 앱 버전과 글꼴에 따라 결과가 달라질 수 있습니다. 변환하지 못하면 원본 다운로드를 제공합니다. 변환은 로컬에서만 수행하며, 편집기 서버는 마지막 미리보기 한 건을 메모리에 유지합니다.
 
 ### validate / init / schema
 
@@ -95,6 +109,23 @@ reportkit validate report.yaml          # OK: 페이지 7개 (cover, toc, ...) /
 reportkit init reports/weekly           # 시작 템플릿 + 샘플 데이터 + 스키마
 reportkit schema -o schemas             # report/page/theme .schema.json
 ```
+
+### 출력 전 검사와 자동화
+
+```bash
+reportkit validate report.yaml -d data.json --strict --json
+reportkit pages report.yaml -d data.json -f pptx --json
+reportkit render report.yaml -d data.json -f pdf --strict --json
+```
+
+`validate`는 기본적으로 템플릿만 검사합니다. 데이터, 언어, 프로필, 페이지 선택, 포맷 또는
+`--strict`를 지정하면 허용 형식별로 표현식을 평가하고 반복 페이지를 펼칩니다.
+`-f pdf`처럼 한 형식만 검사할 수도 있습니다. 실제 렌더링과 글꼴·줄바꿈 확인은 별도입니다.
+
+`--json`은 표준 출력에 JSON 객체 한 개를 씁니다. 성공 시 종료 코드 0과 `ok=true`를 반환합니다.
+`validate`의 `checks`는 형식별 페이지 ID와 경고, `pages`의 `pages`는 생성 ID와 원본 ID,
+`render`의 `files`는 형식별 파일 경로를 담습니다. 경고가 있어도 성공할 수 있습니다.
+입력 오류는 종료 코드 2와 `ok=false`, `error.type`, `error.message`로 전달합니다.
 
 ## Python API
 
