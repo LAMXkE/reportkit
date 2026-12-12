@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
+# 컴포넌트: 주요 하이라이트 강조 상자. with.items 로 표시할 목록을 바꿀 수 있다.
+type: text
+tone: callout
+with:
+  items: "{{ highlights }}"
+text: |
+  {% for h in items %}- {{ i18n.data_labels.highlights.get(h, h) if i18n is defined else h }}
+  {% endfor %}

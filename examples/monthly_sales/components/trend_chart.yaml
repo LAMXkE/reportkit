@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
+# 컴포넌트: 월별 매출·이익 추이 선형 차트.
+type: chart
+chart: line
+with:
+  title: 월별 매출·이익 추이
+title: "{{ i18n.summary.trend_title if (i18n is defined and title == '월별 매출·이익 추이') else title }}"
+data: monthly
+x: month
+series:
+  - { field: revenue, label: "{{ i18n.common.revenue if i18n is defined else '매출' }}" }
+  - { field: profit, label: "{{ i18n.common.profit if i18n is defined else '영업이익' }}" }
+value_format: "{{ i18n.formats.compact if i18n is defined else 'compact_ko' }}"
+height: 2.9

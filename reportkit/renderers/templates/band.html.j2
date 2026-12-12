@@ -1,6 +1,6 @@
 {#- 머리글/바닥글 띠. band, where(head|foot), pno, ptotal(페이지 번호) 를 받는다.
     항목 위치는 band_layout 이 계산한 좌표 (PDF/PPTX 와 같음). 가로는 % 로 바꿔 휴대폰 폭에서도 맞게. -#}
-{% set pw = doc.paper_mm[0] %}
+{% set pw = page_mm[0] %}
 <div class="band band--{{ where }}{{ ' band--filled' if band.filled }}{{ ' band--border' if band.border }}"
      style="height: {{ band.height_mm }}mm; {{ band_css(band) }}">
   {% for p in band_prims(band, pno, ptotal) %}

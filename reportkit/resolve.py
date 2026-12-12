@@ -18,7 +18,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import schema as S
-from .expr import Evaluator, ExpressionError
+from .expr import Evaluator, ExpressionError, extract_spec_vars
 from .formatting import format_value, to_number
 from .images import ImageData, ImageError, load_image, with_opacity
 from .ir import (
@@ -176,13 +176,24 @@ def _legacy_band_items(left, center, right, logo, logo_pos, logo_h, color, size)
 
 # --------------------------------------------------------------- 리졸버
 class Resolver:
-    def __init__(self, tpl: S.Template, base_dir: Path, theme: Theme, strict: bool = False):
+    def __init__(
+        self,
+        tpl: S.Template,
+        base_dir: Path,
+        theme: Theme,
+        strict: bool = False,
+        *,
+        editor_preview: bool = False,
+    ):
         self.tpl = tpl
         self.base_dir = base_dir
         self.theme = theme
         self.ev = Evaluator(strict=strict)
+        self.editor_preview = editor_preview
         self.warnings: list[str] = []
         self.fmt: str | None = None
+        self._data_labels: dict[str, str] = {}
+        self._format_aliases: dict[str, str] = {}
         self._img_cache: dict[str, ImageData] = {}
         self._toc_depth = {p.id: p.toc_depth for p in tpl.pages if p.layout == "toc"}
         self._block_fns: dict[str, Callable[[Any, Ctx], RBlock | None]] = {
@@ -212,14 +223,23 @@ class Resolver:
     ) -> Document:
         """fmt 를 주면 그 포맷용 문서를 만든다 (formats 로 제한된 페이지/블록 반영)."""
         self.fmt = fmt
+        if data is not None and not isinstance(data, dict):
+            raise ResolveError("데이터 최상위 값은 JSON 객체여야 합니다.")
         data = dict(data or {})
-        ctrl = data.pop("_report", None) or {}
+        ctrl = data.pop("_report", {})
+        if not isinstance(ctrl, dict):
+            raise ResolveError("_report는 객체여야 합니다.")
+        if not isinstance(ctrl.get("pages", {}), dict):
+            raise ResolveError("_report.pages는 페이지 ID를 키로 하는 객체여야 합니다.")
+        if not isinstance(ctrl.get("profile", ""), str):
+            raise ResolveError("_report.profile은 문자열이어야 합니다.")
         profile = profile or ctrl.get("profile")
         overrides = {**(ctrl.get("pages") or {}), **(pages or {})}
 
         ctx: Ctx = {**data, "data": data, "format": fmt}
         if translations is not None:
             ctx["i18n"] = translations
+        self._data_labels, self._format_aliases = self._translation_maps(translations)
         meta = self.tpl.report
         t = lambda s: self._safe(lambda: self.ev.text(s, ctx), "report")  # noqa: E731
         report_info = {
@@ -235,15 +255,21 @@ class Resolver:
         footer = self._safe(lambda: self._band(self.tpl.footer, ctx, "footer"), "footer")
         doc_bg = self._safe(lambda: self._background(self.tpl.background, ctx), "background")
 
+        parent_map = {p.id: p.parent for p in self.tpl.pages}
         out_pages: list[RPage] = []
         for page in select_pages(self.tpl, profile, overrides):
             if not self._for_format(page.formats):
                 continue
             for pid, pctx in self._expand_repeat(page, ctx):
                 where = f"page '{pid}'"
-                pctx = self._safe(lambda: self._with_vars(page.with_, pctx), where)
-                if not self._safe(lambda: self.ev.truthy(page.when, pctx), where):
-                    continue
+                try:
+                    pctx = self._safe(lambda: self._with_vars(page.with_, pctx), where)
+                    if not self._safe(lambda: self.ev.truthy(page.when, pctx), where):
+                        continue
+                except ResolveError as err:
+                    if not self.editor_preview:
+                        raise
+                    self.warnings.append(str(err))
                 rpage = self._page(page, pid, pctx)
                 if isinstance(page.header, (str, S.Band)):
                     rpage.header = self._safe(
@@ -252,6 +278,7 @@ class Resolver:
                     )
                 rpage.background = self._safe(lambda: self._page_background(page, pctx, doc_bg), where)
                 out_pages.append(rpage)
+        self._apply_hierarchy(out_pages, parent_map)
         self._fill_toc(out_pages)
         self._resolve_links(out_pages)
 
@@ -279,6 +306,36 @@ class Resolver:
         except (ExpressionError, ValueError, TypeError) as e:
             raise ResolveError(f"[{where}] {e}") from e
 
+    @staticmethod
+    def _translation_maps(translations: TranslationCatalog | None) -> tuple[dict[str, str], dict[str, str]]:
+        """번역 카탈로그의 선택적 data_labels / format_aliases 매핑을 추출한다."""
+        if not isinstance(translations, dict):
+            return {}, {}
+        labels: dict[str, str] = {}
+
+        def collect(node: Any) -> None:
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if isinstance(v, str):
+                        labels[k] = v
+                    elif isinstance(v, dict):
+                        collect(v)
+
+        collect(translations.get("data_labels"))
+        raw_formats = translations.get("format_aliases")
+        formats = (
+            {k: v for k, v in raw_formats.items() if isinstance(k, str) and isinstance(v, str)}
+            if isinstance(raw_formats, dict)
+            else {}
+        )
+        return labels, formats
+
+    def _tr_label(self, text: str | None) -> str | None:
+        return self._data_labels.get(text, text) if text is not None else None
+
+    def _tr_format(self, spec: str | None) -> str | None:
+        return self._format_aliases.get(spec, spec) if spec is not None else None
+
     def _expand_repeat(self, page: S.Page, ctx: Ctx) -> Iterable[tuple[str, Ctx]]:
         if not page.repeat:
             yield page.id, ctx
@@ -290,6 +347,44 @@ class Resolver:
             loop = {"index": i + 1, "index0": i, "first": i == 0, "last": i == n - 1, "length": n}
             yield f"{page.id}-{i + 1}", {**ctx, page.repeat.as_: item, "loop": loop}
 
+    def _missing_block_vars(self, b: Any, ctx: Ctx) -> list[str]:
+        """블록 표현식이 참조하지만 현재 컨텍스트에 없는 변수 이름을 순서대로 돌려준다."""
+        spec = b.model_dump(by_alias=True, exclude_none=True)
+        return [
+            name
+            for name in extract_spec_vars(spec, skip_flex_items=True)
+            if name not in ctx
+        ]
+
+    def _preview_placeholder(
+        self, b: Any, where: str, msg: str, warning: str, source_index: int
+    ) -> RText:
+        self.warnings.append(warning)
+        rb = RText(paragraphs=parse_rich_text(msg), tone="callout", size="small")
+        try:
+            self._safe(lambda: self._apply_size(rb, b), where)
+        except ResolveError:
+            rb.width = 1.0
+        rb.id = b.id
+        rb.min_height = b.min_height
+        rb.source_index = source_index
+        return rb
+
+    def _preview_error_block(self, b: Any, where: str, err: Exception, ctx: Ctx, source_index: int) -> RText:
+        missing = self._missing_block_vars(b, ctx)
+        if missing:
+            joined = ", ".join(missing)
+            return self._preview_placeholder(
+                b,
+                where,
+                f"**컴포넌트 Props 필요: {joined}**\n\n오른쪽 '블록 → Props (with)'에서 값을 입력하세요.",
+                f"[{where}] 입력 필요한 Props: {joined}",
+                source_index,
+            )
+        return self._preview_placeholder(
+            b, where, f"**미리보기 오류 ({b.type})**\n\n{err}", str(err), source_index
+        )
+
     def _blocks(self, specs: list[Any], ctx: Ctx, where_prefix: str) -> list[RBlock]:
         """블록 목록 해석 (페이지 본문과 flex 자식이 같이 쓴다)."""
         blocks: list[RBlock] = []
@@ -297,15 +392,41 @@ class Resolver:
             where = f"{where_prefix} block #{i + 1} ({b.type}{' ' + b.id if b.id else ''})"
             if not self._for_format(b.formats):
                 continue
-            for bctx in self._block_contexts(b, ctx, where):
-                bctx = self._safe(lambda: self._with_vars(b.with_, bctx), where)
-                if not self._safe(lambda: self.ev.truthy(b.when, bctx), where):
+            try:
+                contexts = self._block_contexts(b, ctx, where)
+            except ResolveError as err:
+                if not self.editor_preview:
+                    raise
+                blocks.append(self._preview_error_block(b, where, err, ctx, i))
+                continue
+            for bctx in contexts:
+                try:
+                    bctx = self._safe(lambda: self._with_vars(b.with_, bctx), where)
+                    if not self._safe(lambda: self.ev.truthy(b.when, bctx), where):
+                        continue
+                    self._where = where  # flex 가 자식 위치를 오류 메시지에 쓰도록
+                    rb = self._safe(lambda: self._block_fns[b.type](b, bctx), where)
+                except ResolveError as err:
+                    if not self.editor_preview:
+                        raise
+                    blocks.append(self._preview_error_block(b, where, err, bctx, i))
                     continue
-                self._where = where  # flex 가 자식 위치를 오류 메시지에 쓰도록
-                rb = self._safe(lambda: self._block_fns[b.type](b, bctx), where)
                 if rb is None:
+                    if self.editor_preview and b.type == "text":
+                        missing = self._missing_block_vars(b, bctx)
+                        if missing:
+                            joined = ", ".join(missing)
+                            blocks.append(
+                                self._preview_placeholder(
+                                    b,
+                                    where,
+                                    f"**컴포넌트 Props 필요: {joined}**\n\n오른쪽 '블록 → Props (with)'에서 값을 입력하세요.",
+                                    f"[{where}] 입력 필요한 Props: {joined}",
+                                    i,
+                                )
+                            )
                     continue
-                self._safe(lambda: self._apply_size(rb, b), where)
+                self._safe(lambda rb=rb, b=b: self._apply_size(rb, b), where)
                 rb.id = b.id
                 rb.min_height = b.min_height
                 rb.source_index = i
@@ -332,13 +453,22 @@ class Resolver:
             return None
         return RFlex(direction=b.direction, justify=b.justify, align=b.align, gap=b.gap, items=items)
 
+    def _page_text(self, source: Any, ctx: Ctx, where: str, fallback: str | None = None) -> str | None:
+        try:
+            return self._safe(lambda: self.ev.text(source, ctx), where)
+        except ResolveError as err:
+            if not self.editor_preview:
+                raise
+            self.warnings.append(str(err))
+            return fallback
+
     def _page(self, page: S.Page, pid: str, ctx: Ctx) -> RPage:
         blocks = self._blocks(page.blocks, ctx, f"page '{pid}'")
         return RPage(
             id=pid,
             source_id=page.id,
-            title=self._safe(lambda: self.ev.text(page.title, ctx), f"page '{pid}' title"),
-            subtitle=self._safe(lambda: self.ev.text(page.subtitle, ctx), f"page '{pid}' subtitle"),
+            title=self._page_text(page.title, ctx, f"page '{pid}' title", fallback=pid),
+            subtitle=self._page_text(page.subtitle, ctx, f"page '{pid}' subtitle"),
             layout=page.layout,
             blocks=blocks,
             show_header=page.header is not False,
@@ -384,25 +514,44 @@ class Resolver:
                     if block.page_id is None:
                         self.warnings.append(f"[page '{page.id}'] 링크 대상이 출력되지 않습니다: {block.target}")
 
-    # ---- 목차
+    # ---- 계층 / 목차
+    @staticmethod
+    def _apply_hierarchy(pages: list[RPage], parent_map: dict[str, str | None]) -> None:
+        rendered_by_source: dict[str, RPage] = {}
+        for p in pages:
+            rendered_by_source.setdefault(p.source_id, p)
+        for p in pages:
+            p.parent_id = parent_map.get(p.source_id)
+            ancestors: list[RPage] = []
+            seen = {p.source_id}
+            cur = p.parent_id
+            while cur is not None and cur not in seen:
+                seen.add(cur)
+                if anc := rendered_by_source.get(cur):
+                    ancestors.append(anc)
+                cur = parent_map.get(cur)
+            ancestors.reverse()
+            p.depth = len(ancestors)
+            p.breadcrumb = [anc.title for anc in ancestors if anc.title]
+
     def _fill_toc(self, pages: list[RPage]) -> None:
         tocs = [p for p in pages if p.layout == "toc"]
         if not tocs:
             return
         depth = max(self._toc_depth.get(p.source_id, 1) for p in tocs)
-        entries: list[TocEntry] = []
+        tagged: list[tuple[TocEntry, bool]] = []
         for p in pages:
             if p.layout in ("cover", "toc") or not p.title:
                 continue
-            entries.append(TocEntry(1, p.title, p.id, p.id))
+            tagged.append((TocEntry(min(p.depth + 1, 4), p.title, p.id, p.id), False))
             if depth >= 2:
                 for j, b in enumerate(walk_blocks(p.blocks)):
                     if isinstance(b, RHeading) and b.level <= 2:
                         b.anchor = f"{p.id}--h{j}"
-                        entries.append(TocEntry(2, b.text, b.anchor, p.id))
+                        tagged.append((TocEntry(min(p.depth + 2, 4), b.text, b.anchor, p.id), True))
         for t in tocs:
             d = self._toc_depth.get(t.source_id, 1)
-            t.toc = [e for e in entries if e.level <= d]
+            t.toc = [e for e, is_heading in tagged if d >= 2 or not is_heading]
 
     # ---- 머리글/바닥글/배경
     def _img(self, src: Any, ctx: Ctx) -> ImageData | None:
@@ -619,22 +768,28 @@ class Resolver:
         return RText(paragraphs=parse_rich_text(text), align=b.align, size=b.size, tone=b.tone)
 
     def _metrics(self, b: S.MetricsBlock, ctx: Ctx) -> RMetrics:
+        from_data = isinstance(b.items, str)
         items = []
         for m in self._items(b.items, ctx, S.Metric):
+            label = self._tr_label(str(m.label)) if from_data else str(m.label)
+            fmt = self._tr_format(m.format) if from_data else m.format
+            delta_fmt = self._tr_format(m.delta_format) if from_data else m.delta_format
+            delta_label = self._tr_label(m.delta_label) if from_data else m.delta_label
+            note = (self._tr_label(str(m.note)) if from_data else str(m.note)) if m.note is not None else None
             delta_n = to_number(m.delta)
             sentiment = 0
             if delta_n:
                 sentiment = (1 if delta_n > 0 else -1) * (1 if m.good == "up" else -1)
             items.append(
                 RMetric(
-                    label=str(m.label),
-                    value=format_value(m.value, m.format),
-                    delta=None if m.delta is None else format_value(m.delta, m.delta_format),
-                    delta_label=m.delta_label,
+                    label=label or "",
+                    value=format_value(m.value, fmt),
+                    delta=None if m.delta is None else format_value(m.delta, delta_fmt),
+                    delta_label=delta_label,
                     sentiment=sentiment,
-                    note=None if m.note is None else str(m.note),
-                    value_cell=RCell(m.value, m.format),
-                    delta_cell=RCell(m.delta, m.delta_format),
+                    note=note,
+                    value_cell=RCell(m.value, fmt),
+                    delta_cell=RCell(m.delta, delta_fmt),
                 )
             )
         return RMetrics(items=items, columns=b.columns or min(max(len(items), 1), 4))
@@ -709,7 +864,7 @@ class Resolver:
 
     def _chart(self, b: S.ChartBlock, ctx: Ctx) -> RChart:
         rows = self._rows(b.data, ctx, "chart")
-        cats = [format_value(get_field(r, b.x), None, null="") for r in rows]
+        cats = [self._tr_label(format_value(get_field(r, b.x), None, null="")) or "" for r in rows]
         series = [
             RSeries(
                 label=self.ev.text(s.label, ctx) or s.field,

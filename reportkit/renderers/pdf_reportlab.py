@@ -40,7 +40,7 @@ from reportlab.platypus.tableofcontents import TableOfContents
 
 from ..band_layout import PImage, layout_band
 from ..charts import render_chart
-from ..images import fit_image
+from ..images import fit_image, limit_height
 from ..ir import (
     RKV,
     Document,
@@ -218,6 +218,9 @@ class ReportLabPdfRenderer(Renderer):
                 leading=t.sizes.h1 * 1.3,
                 textColor=_c(t.colors.primary),
             ),
+            "page_crumb": ps(
+                "page_crumb", fontSize=t.sizes.small, leading=t.sizes.small * 1.3, textColor=_c(t.colors.muted)
+            ),
             "page_sub": ps("page_sub", textColor=_c(t.colors.muted), fontSize=t.sizes.body),
             "h1": ps(
                 "h1",
@@ -277,6 +280,20 @@ class ReportLabPdfRenderer(Renderer):
                 fontSize=t.sizes.body,
                 leading=t.sizes.body * 1.9,
                 leftIndent=8 * mm,
+                textColor=_c(t.colors.muted),
+            ),
+            "toc3": ps(
+                "toc3",
+                fontSize=t.sizes.small,
+                leading=t.sizes.small * 1.8,
+                leftIndent=14 * mm,
+                textColor=_c(t.colors.muted),
+            ),
+            "toc4": ps(
+                "toc4",
+                fontSize=t.sizes.small,
+                leading=t.sizes.small * 1.7,
+                leftIndent=20 * mm,
                 textColor=_c(t.colors.muted),
             ),
         }
@@ -386,6 +403,8 @@ class ReportLabPdfRenderer(Renderer):
 
     # ================================================================ 페이지 내용
     def _page(self, page: RPage, toc_targets: set[str]) -> list[Flowable]:
+        self.content_h = self.doc.content_height_in(page) * inch
+        self._page_depth = page.depth
         out: list[Flowable] = []
         if page.id in self.linked_pages and (not page.title or page.layout != "default"):
             out.append(_Marker(page.id, None, 1, False))
@@ -393,8 +412,14 @@ class ReportLabPdfRenderer(Renderer):
             return out + self._cover(page)
         if page.title:
             if page.layout != "toc":
-                out.append(_Marker(page.id, page.title, 1, page.id in toc_targets))
-            head: list[Flowable] = [Paragraph(escape(page.title), self.st["page_title"])]
+                out.append(_Marker(page.id, page.title, min(page.depth + 1, 4), page.id in toc_targets))
+            head: list[Flowable] = []
+            if page.breadcrumb:
+                head += [
+                    Paragraph(escape(" › ".join(page.breadcrumb)), self.st["page_crumb"]),
+                    Spacer(1, 1 * mm),
+                ]
+            head.append(Paragraph(escape(page.title), self.st["page_title"]))
             if page.subtitle:
                 head += [Spacer(1, 1 * mm), Paragraph(escape(page.subtitle), self.st["page_sub"])]
             head += [
@@ -405,13 +430,15 @@ class ReportLabPdfRenderer(Renderer):
             out.append(KeepTogether(head))
         if page.layout == "toc":
             out.append(self._toc())
-        for row in group_rows(page.blocks):
+        for index, row in enumerate(group_rows(page.blocks)):
+            if index:
+                out.append(Spacer(1, 4.5 * mm))
             out += self._row(row, toc_targets)
         return out
 
     def _toc(self) -> TableOfContents:
         toc = TableOfContents(dotsMinLevel=0)
-        toc.levelStyles = [self.st["toc1"], self.st["toc2"]]
+        toc.levelStyles = [self.st["toc1"], self.st["toc2"], self.st["toc3"], self.st["toc4"]]
         return toc
 
     def _cover(self, page: RPage) -> list[Flowable]:
@@ -437,15 +464,24 @@ class ReportLabPdfRenderer(Renderer):
         if len(row) == 1:
             b = row[0]
             items = self._sized_block(b, self.content_w * b.width, toc_targets)
-            if b.width < 0.999:  # 혼자 있는 좁은 블록은 왼쪽 정렬 표로 감싼다
-                items = [self._layout_table([_unwrap(items)], [self.content_w * b.width])]
-            return items + [Spacer(1, 4.5 * mm)]
+            if b.width < 0.999 or isinstance(b, (RText, RTable, RFlex, RMetrics, RKV)):
+                flows = _unwrap(items)
+                _, height = _listWrapOn(flows, self.content_w * b.width, None)
+                if height <= self.content_h:
+                    if b.width < 0.999:
+                        items = [self._layout_table([flows], [self.content_w * b.width])]
+                    else:
+                        items = [KeepTogether(flows)]
+            return items
         total = sum(b.width for b in row)
         avail = self.content_w - CELL_GAP * (len(row) - 1)
         widths = [avail * b.width / max(total, 1.0) for b in row]
         cells = [_unwrap(self._sized_block(b, w, toc_targets)) for b, w in zip(row, widths, strict=True)]
+        if any(_listWrapOn(cell, w, None)[1] > self.content_h for cell, w in zip(cells, widths)):
+            self.doc.warnings.append("PDF: 한 쪽보다 긴 다단 행을 블록별로 배치했습니다.")
+            return [flow for block in row for flow in self._row([block], toc_targets)]
         col_w = [w + (CELL_GAP if i < len(row) - 1 else 0) for i, w in enumerate(widths)]
-        return [self._layout_table(cells, col_w), Spacer(1, 4.5 * mm)]
+        return [self._layout_table(cells, col_w)]
 
     @staticmethod
     def _layout_table(cells: list[list[Flowable]], col_w: list[float]) -> Table:
@@ -476,7 +512,7 @@ class ReportLabPdfRenderer(Renderer):
     def _block_heading(self, b: RHeading, width: float, toc_targets: set[str]) -> list[Flowable]:
         out: list[Flowable] = []
         if b.anchor:
-            out.append(_Marker(b.anchor, b.text, 2, b.anchor in toc_targets))
+            out.append(_Marker(b.anchor, b.text, min(self._page_depth + 2, 4), b.anchor in toc_targets))
         out.append(Paragraph(escape(b.text), self.st[f"h{b.level}"]))
         return out
 
@@ -503,7 +539,7 @@ class ReportLabPdfRenderer(Renderer):
             paras.append(Paragraph(self._markup(p), st, bulletText="•" if p.bullet else None))
         if b.tone != "callout":
             return paras
-        box = Table([[paras]], colWidths=[width])
+        box = Table([[paras]], colWidths=[width], splitInRow=1)
         box.setStyle(
             TableStyle(
                 [
@@ -615,7 +651,7 @@ class ReportLabPdfRenderer(Renderer):
         if b.total:
             data.append([cell(v, j, bold=True) for j, v in enumerate(b.total)])
 
-        tbl = Table(data, colWidths=col_w, repeatRows=1, hAlign="LEFT")
+        tbl = Table(data, colWidths=col_w, repeatRows=1, hAlign="LEFT", splitInRow=1)
         cmds: list[tuple] = [
             ("BACKGROUND", (0, 0), (-1, 0), _c(t.header_bg)),
             ("BACKGROUND", (0, 1), (-1, -1), _c(t.colors.background)),
@@ -646,10 +682,18 @@ class ReportLabPdfRenderer(Renderer):
 
     def _block_chart(self, b: RChart, width: float, _: set[str]) -> list[Flowable]:
         png = render_chart(b, self.theme, width_in=width / inch, fmt="png", dpi=220)
-        return [Image(BytesIO(png), width=width, height=b.height * inch)]
+        pw, ph = ImageReader(BytesIO(png)).getSize()
+        w, h = limit_height(width, width * ph / max(pw, 1), self.content_h - 1)
+        return [Image(BytesIO(png), width=w, height=h)]
 
     def _block_image(self, b: RImage, width: float, _: set[str]) -> list[Flowable]:
         w_in, h_in = b.size_in(width / inch)
+        caption = None
+        available = self.content_h - 1
+        if b.caption:
+            caption = Paragraph(escape(b.caption), self._style("caption", alignment=ALIGN[b.align]))
+            available -= caption.wrap(width, self.content_h)[1] + 1.5 * mm
+        w_in, h_in = limit_height(w_in, h_in, available / inch)
         img = fit_image(b.image, w_in, h_in, "cover").image if b.fit == "cover" else b.image
         flow: Flowable = Image(img.stream(), width=w_in * inch, height=h_in * inch)
         flow.hAlign = b.align.upper()
@@ -668,11 +712,8 @@ class ReportLabPdfRenderer(Renderer):
             )
             flow = box
         out = [flow]
-        if b.caption:
-            out += [
-                Spacer(1, 1.5 * mm),
-                Paragraph(escape(b.caption), self._style("caption", alignment=ALIGN[b.align])),
-            ]
+        if caption:
+            out += [Spacer(1, 1.5 * mm), caption]
         return [KeepTogether(out)]
 
     def _block_kv(self, b: RKV, width: float, _: set[str]) -> list[Flowable]:
@@ -720,6 +761,9 @@ class ReportLabPdfRenderer(Renderer):
                 pos = start + size
             if width - pos > 0.1:
                 cols.append((width - pos, ""))
+            if any(_listWrapOn(c, w, None)[1] > self.content_h for w, c in cols if c):
+                self.doc.warnings.append("PDF: 한 쪽보다 높은 flex 행을 자식 블록 단위로 나눴습니다.")
+                return [flow for child in b.items for flow in self.dispatch(child, width, toc_targets)]
             t = Table([[c for _, c in cols]], colWidths=[w for w, _ in cols], hAlign="LEFT")
             valign = {"center": "MIDDLE", "end": "BOTTOM"}.get(b.align, "TOP")
             t.setStyle(

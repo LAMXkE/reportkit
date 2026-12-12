@@ -11,5 +11,5 @@ items:
     align: end
     gap: 0
     items:
-      - { type: text, text: "{{ company.name }} 월간 매출 리포트", bold: true, size: 8.5 }
-      - { type: text, text: "{{ period.label }}", size: 7, color: "#D6E4F0" }
+      - { type: text, text: "{{ report.title }}", bold: true, size: 8.5 }
+      - { type: text, text: "{{ i18n.data_labels.periods.get(period.label, period.label) }}", size: 7, color: "#D6E4F0" }

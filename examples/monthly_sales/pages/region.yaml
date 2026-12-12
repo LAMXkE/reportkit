@@ -3,14 +3,14 @@
 # 블록 안에서는 `region` 으로 현재 항목에 접근.
 id: region
 repeat: { over: regions, as: region }
-title: "{{ region.name }} 실적"
-subtitle: "담당 {{ region.manager }} · 매장 {{ region.stores }}개"
+title: "{{ i18n.region.title | replace('{name}', i18n.data_labels.regions.get(region.name, region.name)) }}"
+subtitle: "{{ i18n.region.subtitle | replace('{manager}', i18n.data_labels.managers.get(region.manager, region.manager)) | replace('{stores}', region.stores | string) }}"
 blocks:
   - type: metrics
     items:
-      - { label: 매출, value: "{{ region.revenue }}", format: compact_ko, delta: "{{ region.growth }}", delta_label: 전년 대비 }
-      - { label: 목표 달성률, value: "{{ region.revenue / region.target }}", format: percent:1 }
-      - { label: 고객 수, value: "{{ region.customers }}", format: number }
+      - { label: "{{ i18n.common.revenue }}", value: "{{ region.revenue }}", format: "{{ i18n.formats.compact }}", delta: "{{ region.growth }}", delta_label: "{{ i18n.common.yoy }}" }
+      - { label: "{{ i18n.region.attainment }}", value: "{{ region.revenue / region.target }}", format: percent:1 }
+      - { label: "{{ i18n.region.customers }}", value: "{{ region.customers }}", format: number }
 
   # 컴포넌트 include + 변수 전달 (목표 미달일 때만 표시됨)
   - include: ../components/target_alert.yaml
@@ -19,20 +19,20 @@ blocks:
   - type: chart
     width: 1/2
     chart: bar
-    title: 분기별 실적 vs 목표
+    title: "{{ i18n.region.quarterly_chart }}"
     data: region.monthly
     x: month
     series:
-      - { field: actual, label: 실적 }
-      - { field: target, label: 목표, color: "#C9D2DE" }
-    value_format: compact_ko
+      - { field: actual, label: "{{ i18n.region.actual }}" }
+      - { field: target, label: "{{ i18n.region.target }}", color: "#C9D2DE" }
+    value_format: "{{ i18n.formats.compact }}"
     height: 2.8
 
   - type: table
     width: 1/2
-    title: 주요 제품
+    title: "{{ i18n.region.top_products }}"
     data: region.top_products
     sort_by: -revenue
     columns:
-      - { field: name, label: 제품, width: 2 }
-      - { field: revenue, label: 매출, format: compact_ko, width: 1 }
+      - { field: name, label: "{{ i18n.common.product }}", value: "{{ i18n.data_labels.products.get(row.name, row.name) }}", width: 2 }
+      - { field: revenue, label: "{{ i18n.common.revenue }}", format: "{{ i18n.formats.compact }}", width: 1 }

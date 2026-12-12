@@ -2,7 +2,7 @@
   {% if block.fit == "cover" %}
   <img src="{{ image_uri(block) }}" style="width: 100%; height: {{ block.height }}in; object-fit: cover" alt="{{ block.caption or '' }}">
   {% else %}
-  <img src="{{ image_uri(block) }}" style="max-height: {{ block.height }}in" alt="{{ block.caption or '' }}">
+  <img src="{{ image_uri(block) }}" style="--image-limit: {{ block.height }}in" alt="{{ block.caption or '' }}">
   {% endif %}
   {% if block.caption %}<figcaption>{{ block.caption }}</figcaption>{% endif %}
 </figure>

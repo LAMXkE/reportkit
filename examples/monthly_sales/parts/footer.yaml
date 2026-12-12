@@ -1,5 +1,5 @@
 # 바닥글 부품. {page} {pages} 는 쪽 번호
 height_mm: 11
-left: "대외비 · {{ company.division }}"
-center: "{{ company.name }}"
+left: "{{ i18n.footer.confidential }} · {{ i18n.data_labels.divisions.get(company.division, company.division) }}"
+center: "{{ i18n.data_labels.companies.get(company.name, company.name) }}"
 right: "{page} / {pages}"

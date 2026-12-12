@@ -2,26 +2,26 @@
 # 이미지 갤러리: featured 리스트 항목마다 이미지 블록 하나 (블록 repeat)
 # 이미지는 데이터 JSON 에 base64(data URI) 로 들어 있다. 파일 경로를 넣어도 된다.
 id: showcase
-title: 주력 제품
+title: "{{ i18n.showcase.title }}"
 when: "{{ featured }}"
 blocks:
   - type: image
     repeat: { over: featured, as: p }
     width: 1/3
     src: "{{ p.image }}"
-    fit: cover               # 같은 크기 썸네일로 잘라 맞춤
+    fit: contain             # 원본 비율을 유지하면서 이미지 전체를 표시
     height: 1.6
     border: true
-    caption: "{{ p.name }}"
+    caption: "{{ i18n.data_labels.products.get(p.name, p.name) }}"
 
   - type: table
     data: featured
     columns:
-      - { field: name, label: 제품, width: 2 }
-      - { field: tag, label: 구분, width: 1, align: center }
-      - { field: desc, label: 비고, width: 4 }
+      - { field: name, label: "{{ i18n.common.product }}", value: "{{ i18n.data_labels.products.get(row.name, row.name) }}", width: 2 }
+      - { field: tag, label: "{{ i18n.showcase.badge }}", value: "{{ i18n.data_labels.featured_tags.get(row.tag, row.tag) }}", width: 1, align: center }
+      - { field: desc, label: "{{ i18n.common.note }}", value: "{{ i18n.data_labels.featured_descs.get(row.desc, row.desc) }}", width: 4 }
 
   - type: text
     size: small
     tone: muted
-    text: 제품 이미지는 예시용 일러스트입니다.
+    text: "{{ i18n.showcase.disclaimer }}"

@@ -25,7 +25,7 @@ from docx.shared import Inches, Mm, Pt, RGBColor
 
 from ..band_layout import main_axis
 from ..charts import render_chart
-from ..images import ImageData, fit_image, solid
+from ..images import ImageData, fit_image, limit_height, solid
 from ..ir import (
     RKV,
     Document,
@@ -381,6 +381,7 @@ class DocxRenderer(Renderer):
         self.link_bookmarks = {target: i for i, target in enumerate(sorted(doc.linked_pages), start=1)}
 
         for i, page in enumerate(doc.pages):
+            self.content_h = doc.content_height_in(page) - 0.25  # inline baseline and paragraph spacing
             # 리포트 페이지마다 Word 구역(section) 하나 → 페이지별 머리글/바닥글/배경을 다르게 할 수 있다
             section = self.d.sections[0] if i == 0 else self.d.add_section(WD_SECTION.NEW_PAGE)
             self._section_chrome(section, page, first=i == 0)
@@ -393,6 +394,7 @@ class DocxRenderer(Renderer):
                 start.set(qn("w:name"), f"reportkit_{bookmark}")
                 end.set(qn("w:id"), str(bookmark))
                 paragraph._p.extend((start, end))
+            self._page_depth = page.depth
             if page.layout == "cover":
                 self._cover(page)
                 continue
@@ -401,7 +403,17 @@ class DocxRenderer(Renderer):
                     p = self.d.add_paragraph(style="TOC Title")
                     p.add_run(page.title)
                 else:
-                    self.d.add_paragraph(page.title, style="Heading 1")
+                    if page.breadcrumb:
+                        cp = self.d.add_paragraph()
+                        cp.paragraph_format.space_after = Pt(2)
+                        cp.paragraph_format.keep_with_next = True
+                        self._run(
+                            cp,
+                            " › ".join(page.breadcrumb),
+                            size=self.theme.sizes.small,
+                            color=self.theme.colors.muted,
+                        )
+                    self.d.add_paragraph(page.title, style=f"Heading {min(page.depth + 1, 4)}")
                 if page.subtitle:
                     p = self.d.add_paragraph()
                     self._run(p, page.subtitle, color=self.theme.colors.muted)
@@ -451,6 +463,7 @@ class DocxRenderer(Renderer):
             2: (t.sizes.h2, t.colors.text, 8, 4),
             3: (t.sizes.h3, t.colors.text, 6, 3),
             4: (t.sizes.h3, t.colors.muted, 4, 2),
+            5: (t.sizes.small, t.colors.muted, 4, 2),
         }
         for lvl, (size, color, before, after) in heading_spec.items():
             st = styles[f"Heading {lvl}"]
@@ -477,6 +490,7 @@ class DocxRenderer(Renderer):
             1: (t.sizes.large, True, 0),
             2: (t.sizes.body, False, 0.25),
             3: (t.sizes.body, False, 0.5),
+            4: (t.sizes.small, False, 0.75),
         }.items():
             name = f"TOC {lvl}"
             st = (
@@ -653,7 +667,7 @@ class DocxRenderer(Renderer):
         depth = max((e.level for e in page.toc), default=1)
         # Word 의 TOC 필드. 결과 영역에는 미리 항목을 채워 두고(번호 없음),
         # 파일을 열 때 Word 가 필드를 갱신해 쪽 번호를 넣는다.
-        instr = f'TOC \\o "1-{depth + 1}" \\h \\z \\u'
+        instr = f'TOC \\o "1-{min(max(depth + 1, 2), 5)}" \\h \\z \\u'
         entries = page.toc or []
         first = self.d.add_paragraph(style="TOC 1")
         _fld_char(first, "begin")
@@ -705,6 +719,7 @@ class DocxRenderer(Renderer):
         else:
             total = sum(b.width for b in row)
             table = container.add_table(rows=1, cols=len(row))
+            _cant_split(table.rows[0])
             if minimum:
                 table.rows[0].height_rule = WD_ROW_HEIGHT_RULE.AT_LEAST
                 table.rows[0].height = Inches(minimum)
@@ -786,7 +801,7 @@ class DocxRenderer(Renderer):
         paragraph._p.append(link)
 
     def _block_heading(self, b: RHeading, c, width: float) -> None:
-        c.add_paragraph(b.text, style=f"Heading {b.level + 1}")
+        c.add_paragraph(b.text, style=f"Heading {min(self._page_depth + 1 + b.level, 5)}")
 
     def _block_text(self, b: RText, c, width: float) -> None:
         t = self.theme
@@ -795,14 +810,17 @@ class DocxRenderer(Renderer):
         target = c
         if b.tone == "callout":
             tbl = c.add_table(rows=1, cols=1)
+            _cant_split(tbl.rows[0])
             _fixed_widths(tbl, [width])
             _table_cell_margins(tbl, 100, 100, 160, 160)
             cell = tbl.cell(0, 0)
             _shade(cell, t.colors.surface)
             _cell_borders(cell, left=(t.colors.accent, 18), top=None, bottom=None, right=None)
             target = cell
-        for para in b.paragraphs:
+        for i, para in enumerate(b.paragraphs):
             p = target.add_paragraph(style="List Bullet" if para.bullet else None)
+            p.paragraph_format.keep_together = True
+            p.paragraph_format.keep_with_next = i + 1 < len(b.paragraphs)
             p.alignment = ALIGN[b.align]
             for run in para.runs:
                 self._run(p, run.text, size=size, bold=run.bold, color=color)
@@ -814,6 +832,8 @@ class DocxRenderer(Renderer):
         cols = b.columns
         nrows = math.ceil(len(b.items) / cols) or 1
         tbl = c.add_table(rows=nrows, cols=cols)
+        for row in tbl.rows:
+            _cant_split(row)
         _fixed_widths(tbl, [width / cols] * cols)
         _table_cell_margins(tbl, 90, 90, 120, 120)
         white = (t.colors.background, 24)
@@ -871,6 +891,8 @@ class DocxRenderer(Renderer):
                 v = values[j] if j < len(values) else ""
                 p = cell.paragraphs[0]
                 p.paragraph_format.space_after = Pt(0)
+                if row_idx == 0 or (nrows <= 12 and row_idx < nrows - 1):
+                    p.paragraph_format.keep_with_next = True
                 p.alignment = ALIGN.get(b.aligns[j] if j < len(b.aligns) else "left")
                 self._run(p, v, size=size, bold=bold, color=color)
                 cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
@@ -897,14 +919,18 @@ class DocxRenderer(Renderer):
         png = render_chart(b, self.theme, width_in=width, fmt="png", dpi=200)
         p = c.add_paragraph()
         p.paragraph_format.space_after = Pt(0)
-        p.add_run().add_picture(io.BytesIO(png), width=Inches(width))
+        picture = p.add_run().add_picture(io.BytesIO(png), width=Inches(width))
+        w, h = limit_height(width, picture.height.inches, self.content_h)
+        picture.width, picture.height = Inches(w), Inches(h)
 
     def _block_image(self, b: RImage, c, width: float) -> None:
         w, h = b.size_in(width)
+        w, h = limit_height(w, h, self.content_h - (0.35 if b.caption else 0))
         img = fit_image(b.image, w, h, "cover").image if b.fit == "cover" else b.image
         p = c.add_paragraph()
         p.alignment = ALIGN[b.align]
         p.paragraph_format.space_after = Pt(2)
+        p.paragraph_format.keep_with_next = bool(b.caption)
         run = p.add_run()
         run.add_picture(img.stream(), width=Inches(w), height=Inches(h))
         if b.border:
@@ -919,6 +945,8 @@ class DocxRenderer(Renderer):
         cols = b.columns
         nrows = math.ceil(len(b.items) / cols) or 1
         tbl = c.add_table(rows=nrows, cols=cols * 2)
+        for row in tbl.rows:
+            _cant_split(row)
         unit = width / (cols * 3)
         _fixed_widths(tbl, [unit, unit * 2] * cols)
         _table_cell_margins(tbl, 60, 60, 90, 90)
@@ -955,6 +983,7 @@ class DocxRenderer(Renderer):
             if width - pos > 0.005:
                 cols.append((width - pos, None))
             tbl = c.add_table(rows=1, cols=len(cols))
+            _cant_split(tbl.rows[0])
             _table_no_borders(tbl)
             _table_cell_margins(tbl, 0, 0, 0, 0)
             _fixed_widths(tbl, [w for w, _ in cols])
@@ -968,6 +997,7 @@ class DocxRenderer(Renderer):
                     self.dispatch(child, cell, w)
                 self._tidy_cell(cell)
             return
+        start = len(c.paragraphs)
         for i, child in enumerate(b.items):
             if i:
                 sp = c.add_paragraph()
@@ -986,6 +1016,8 @@ class DocxRenderer(Renderer):
                 self._tidy_cell(box.cell(0, 0))
             else:
                 self.dispatch(child, c, cw)
+        for paragraph in c.paragraphs[start:-1]:
+            paragraph.paragraph_format.keep_with_next = True
 
     def _block_spacer(self, b: RSpacer, c, width: float) -> None:
         p = c.add_paragraph()

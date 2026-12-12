@@ -14,7 +14,7 @@ from PIL import Image, ImageOps
 
 from ..band_layout import PImage, layout_band
 from ..charts import render_chart
-from ..images import ImageData, fit_image
+from ..images import ImageData, fit_image, limit_height
 from ..ir import (
     RKV,
     Document,
@@ -93,6 +93,7 @@ class HwpxRenderer(Renderer):
         )
 
     def _page(self, page: RPage) -> None:
+        self.content_h = self.doc.content_height_in(page) - 0.25
         if page.background:
             width, height = (side / 25.4 for side in self.doc.paper_mm)
             fill = self._fill(page.background, width, height)
@@ -117,7 +118,7 @@ class HwpxRenderer(Renderer):
             self._cover(page)
         else:
             if page.title:
-                title = self._heading(page.title, 1, None)
+                title = self._heading(page.title, min(page.depth + 1, 3), None)
                 self._bookmark(title, page.id)
             if page.subtitle:
                 self._text(page.subtitle, color=self.theme.colors.muted)
@@ -342,10 +343,14 @@ class HwpxRenderer(Renderer):
     def _block_flex(self, block: RFlex, cell: TableCell | None, width: float) -> None:
         gap = block.gap / 25.4
         if block.direction == "column":
+            parent = cell if cell is not None else self.section
+            start = len(parent.paragraphs) - int(cell is None and self.first_paragraph is not None)
             for index, child in enumerate(block.items):
                 if index and gap:
                     self._block_spacer(RSpacer(size=gap), cell, width)
                 self.dispatch(child, cell, width)
+            for paragraph in parent.paragraphs[start:-1]:
+                paragraph.keep_with_next = True
             return
 
         items = [
@@ -389,8 +394,11 @@ class HwpxRenderer(Renderer):
             )
             fmt["border"] = {"borderFillIDRef": fill, "offsetLeft": 300, "offsetRight": 300}
             fmt["margins"] = {"left": 450, "right": 450, "prev": 200, "next": 350}
-        for text in block.paragraphs:
+        for i, text in enumerate(block.paragraphs):
             paragraph = self._paragraph(cell, **fmt)
+            paragraph.keep_lines = True
+            if i + 1 < len(block.paragraphs):
+                paragraph.keep_with_next = True
             paragraph.alignment = block.align.upper()
             if text.bullet:
                 paragraph.set_bullet(self.hwpx.styles.ensure_bullet("•"))
@@ -509,15 +517,24 @@ class HwpxRenderer(Renderer):
 
     def _block_chart(self, block: RChart, cell: TableCell | None, width: float) -> None:
         png = render_chart(block, self.theme, width_in=width, fmt="png")
-        self._picture(png, "png", width, block.height, cell, "left")
+        with Image.open(io.BytesIO(png)) as source:
+            source_width, source_height = source.size
+        height = width * source_height / max(source_width, 1)
+        width, height = limit_height(width, height, self.content_h)
+        self._picture(png, "png", width, height, cell, "left")
 
     def _block_image(self, block: RImage, cell: TableCell | None, width: float) -> None:
         if block.image is None:
             return
         w, h = block.size_in(width)
+        w, h = limit_height(w, h, self.content_h - (0.35 if block.caption else 0))
         image = fit_image(block.image, w, h, "cover").image if block.fit == "cover" else block.image
-        self._picture(image.data, image.mime.split("/")[1], w, h, cell, block.align,
-                      self.theme.colors.border if block.border else None)
+        paragraph = self._paragraph(cell)
+        paragraph.alignment = block.align.upper()
+        if block.caption:
+            paragraph.keep_with_next = True
+        self._add_picture(paragraph, image.data, image.mime.split("/")[1], w, h,
+                          line_color=self.theme.colors.border if block.border else None)
         if block.caption:
             caption = self._text(block.caption, cell, size=self.theme.sizes.small, color=self.theme.colors.muted)
             caption.alignment = block.align.upper()

@@ -136,6 +136,22 @@ def validate_template(raw: Any, path: Path) -> Template:
         unknown = [m for m in members if m != "*" and m not in ids]
         if unknown:
             raise TemplateError(f"프로필 '{name}' 에 없는 페이지 id: {unknown}")
+
+    parent_map = {p.id: p.parent for p in tpl.pages}
+    for p in tpl.pages:
+        if p.parent is None:
+            continue
+        if p.parent == p.id:
+            raise TemplateError(f"페이지 '{p.id}' 의 parent가 자기 자신입니다.")
+        if p.parent not in parent_map:
+            raise TemplateError(f"페이지 '{p.id}' 에 없는 parent 페이지 id: '{p.parent}'")
+        seen = {p.id}
+        cur: str | None = p.parent
+        while cur is not None:
+            if cur in seen:
+                raise TemplateError(f"페이지 parent 순환 참조: '{p.id}'")
+            seen.add(cur)
+            cur = parent_map.get(cur)
     return tpl
 
 

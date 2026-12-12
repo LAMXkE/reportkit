@@ -20,6 +20,9 @@ from . import FORMATS, Report, ResolveError, TemplateError
 
 
 def _page_overrides(args: argparse.Namespace) -> dict[str, bool]:
+    conflict = set(args.on or []) & set(args.off or [])
+    if conflict:
+        raise ValueError("--on과 --off에 동시에 지정한 페이지: " + ", ".join(sorted(conflict)))
     out: dict[str, bool] = {}
     for pid in args.on or []:
         out[pid] = True
@@ -68,7 +71,10 @@ def main(argv: list[str] | None = None) -> int:
     pg.add_argument("-f", "--format", help="이 포맷에서 나올 페이지 보기 (formats 제한 반영)")
 
     v = sub.add_parser("validate", help="템플릿 검증만")
-    v.add_argument("template")
+    common(v)
+    v.add_argument("-f", "--format", help="출력 전 검사할 포맷 (all은 허용 형식 전체)")
+    for command in (v, pg, r):
+        command.add_argument("--json", action="store_true", help="자동화용 JSON 결과 출력")
 
     ini = sub.add_parser("init", help="새 리포트 폴더 만들기 (시작 템플릿 + 샘플 데이터 + 스키마)")
     ini.add_argument("directory")
@@ -82,7 +88,30 @@ def main(argv: list[str] | None = None) -> int:
     ed.add_argument("--port", type=int, default=0, help="로컬 포트 (기본: 자동 선택)")
     ed.add_argument("--no-browser", action="store_true", help="브라우저를 자동으로 열지 않음")
 
-    args = ap.parse_args(argv)
+    tokens = sys.argv[1:] if argv is None else argv
+    try:
+        args = ap.parse_args(tokens)
+    except SystemExit as exc:
+        if exc.code != 2 or "--json" not in tokens:
+            raise
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "command": tokens[0],
+                    "error": {
+                        "type": "ArgumentError",
+                        "message": "명령 인자를 확인하세요. 자세한 내용은 stderr를 참조하세요.",
+                    },
+                }
+            )
+        )
+        return 2
+    machine = getattr(args, "json", False)
+
+    def emit(**fields):
+        print(json.dumps({"command": args.cmd, **fields}, ensure_ascii=True))
+
     try:
         if args.cmd == "init":
             return _init(Path(args.directory))
@@ -92,11 +121,6 @@ def main(argv: list[str] | None = None) -> int:
             for p in write_schemas(args.out):
                 print(f"schema -> {p}")
             return 0
-        if args.cmd == "validate":
-            rep = Report.load(args.template)
-            print(f"OK: 페이지 {len(rep.page_ids())}개 ({', '.join(rep.page_ids())})")
-            print(f"    출력 포맷: {', '.join(rep.allowed_formats)}")
-            return 0
         if args.cmd == "edit":
             from .editor import serve_editor
 
@@ -105,10 +129,47 @@ def main(argv: list[str] | None = None) -> int:
 
         rep = Report.load(args.template, theme=args.theme)
         data = _load_data(args.data)
-        kw = dict(lang=args.lang, profile=args.profile, pages=_page_overrides(args), strict=args.strict)
+        kw = {
+            "lang": args.lang,
+            "profile": args.profile,
+            "pages": _page_overrides(args),
+            "strict": args.strict,
+        }
 
+        if args.cmd == "validate":
+            checks = []
+            if args.data or args.strict or args.format or args.profile or args.lang or kw["pages"]:
+                for fmt in rep.allowed_formats if args.format in (None, "all") else [args.format]:
+                    doc = rep.build(data, fmt=fmt, **kw)
+                    checks.append(
+                        {"format": fmt, "pages": [p.id for p in doc.pages], "warnings": doc.warnings}
+                    )
+            if machine:
+                emit(
+                    ok=True,
+                    pages=rep.page_ids(),
+                    formats=rep.allowed_formats,
+                    profiles=list(rep.template.profiles),
+                    checks=checks,
+                )
+            else:
+                print(f"OK: 페이지 {len(rep.page_ids())}개 ({', '.join(rep.page_ids())})")
+                print(f"    출력 포맷: {', '.join(rep.allowed_formats)}")
+                for check in checks:
+                    print(f"    {check['format']}: {len(check['pages'])}개")
+                    for warning in check["warnings"]:
+                        print(f"경고: {warning}", file=sys.stderr)
+            return 0
         if args.cmd == "pages":
             doc = rep.build(data, fmt=args.format, **kw)
+            if machine:
+                emit(
+                    ok=True,
+                    format=args.format,
+                    pages=[{"id": p.id, "source": p.source_id} for p in doc.pages],
+                    warnings=doc.warnings,
+                )
+                return 0
             produced = {p.source_id for p in doc.pages}
             for pid in rep.page_ids():
                 mark = "●" if pid in produced else "○"
@@ -129,13 +190,19 @@ def main(argv: list[str] | None = None) -> int:
         formats = requested if args.format is not None else None
         opts = {"pdf_engine": args.pdf_engine} if args.pdf_engine else None
         results = rep.render(data, formats=formats, out_dir=args.out, name=args.name, options=opts, **kw)
+        if machine:
+            emit(ok=True, files={fmt: str(path) for fmt, path in results.items()}, warnings=rep.last_warnings)
+            return 0
         for fmt, path in results.items():
             print(f"{fmt:5s} -> {path}")
         for w in rep.last_warnings or []:
             print(f"경고: {w}", file=sys.stderr)
         return 0
     except (TemplateError, ResolveError, OSError, ValueError) as e:
-        print(f"오류: {e}", file=sys.stderr)
+        if machine:
+            emit(ok=False, error={"type": type(e).__name__, "message": str(e)})
+        else:
+            print(f"오류: {e}", file=sys.stderr)
         return 2
 
 

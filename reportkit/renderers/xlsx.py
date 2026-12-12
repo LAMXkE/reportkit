@@ -15,8 +15,9 @@ from xlsxwriter.utility import quote_sheetname
 from xlsxwriter.worksheet import Worksheet
 
 from ..band_layout import PText, layout_band
+from ..charts import office_chart_image
 from ..formatting import CURRENCIES, NUMERIC_KINDS, excel_number_format, to_number
-from ..images import ImageData, fit_image
+from ..images import ImageData, fit_image, limit_height
 from ..ir import (
     RKV,
     Document,
@@ -63,6 +64,8 @@ DATE_TOKENS = {
     "%p": "AM/PM",
 }
 ROW_PIXELS = 20
+# Excel rounds drawing anchors and print boundaries separately.
+DRAWING_PAD = 6
 MAX_ROWS = 1_048_576
 MAX_COLUMNS = 16_384
 MAX_TEXT = 32_767
@@ -282,6 +285,9 @@ class XlsxRenderer(Renderer):
         sheet.fit_to_pages(1, 0)
 
     def _page(self, page, sheet):
+        # A drawing inside a single row moves intact across Excel print breaks.
+        # Excel limits row height to 409 points.
+        self.graphic_px = max(1, min(544, int(self.doc.content_height_in(page) * 96) - 12) - 2 * DRAWING_PAD)
         blocks = [block for block in walk_blocks(page.blocks) if not isinstance(block, RFlex)]
         self.columns = max(4, max((len(b.header) for b in blocks if isinstance(b, RTable)), default=0))
         _check_range(sheet, 0, self.columns - 1)
@@ -312,7 +318,7 @@ class XlsxRenderer(Renderer):
                 if meta:
                     row = self._line(sheet, row, meta, font_color=self.theme.colors.muted)
         for entry in page.toc:
-            label = ("    " if entry.level > 1 else "") + entry.title
+            label = ("    " * (entry.level - 1)) + entry.title
             self.toc_links.append((sheet, row, entry.target, label))
             row = self._line(sheet, row, label)
         for block in blocks:
@@ -503,6 +509,17 @@ class XlsxRenderer(Renderer):
         self._cell(data, start + 1, 0, self._localized("범주", "Category"), bold=True)
         for i, category in enumerate(block.categories, start + 2):
             self._cell(data, i, 0, category)
+        fmt = _number_format(block.value_format)
+        for col, series in enumerate(block.series, 1):
+            self._cell(data, start + 1, col, series.label, bold=True)
+            for i, value in enumerate(series.values, start + 2):
+                if value is not None and math.isfinite(value):
+                    data.write_number(i, col, value, self._format(num_format=fmt))
+        height = min(self.graphic_px, max(ROW_PIXELS, round(block.height * 96)))
+        width = self.columns * self.column_pixels
+        self.chart_row = end + 2
+        if image := office_chart_image(self.doc, block, width / 96, height / 96, "xlsx"):
+            return self._block_image(RImage(image=image, height=self.graphic_px / 96), sheet, row)
         chart = self.workbook.add_chart(CHART_TYPES[block.chart])
         if block.transparent_background:
             chart.set_chartarea({"fill": {"none": True}})
@@ -510,12 +527,7 @@ class XlsxRenderer(Renderer):
         if block.title:
             chart.set_title({"name": [data.name, start, 0]})
         pie = block.chart in {"pie", "donut"}
-        fmt = _number_format(block.value_format)
         for col, series in enumerate(block.series, 1):
-            self._cell(data, start + 1, col, series.label, bold=True)
-            for i, value in enumerate(series.values, start + 2):
-                if value is not None and math.isfinite(value):
-                    data.write_number(i, col, value, self._format(num_format=fmt))
             options = {
                 "name": [data.name, start + 1, col],
                 "categories": [data.name, start + 2, 0, end, 0],
@@ -540,29 +552,29 @@ class XlsxRenderer(Renderer):
                 chart.set_y_axis({"num_format": fmt})
         if not block.legend:
             chart.set_legend({"none": True})
-        height = max(ROW_PIXELS, round(block.height * 96))
-        next_row = row + math.ceil(height / ROW_PIXELS)
-        _check_range(sheet, next_row - 1, 0)
-        chart.set_size({"width": self.columns * self.column_pixels, "height": height})
-        sheet.insert_chart(row, 0, chart)
-        self.chart_row = end + 2
-        return next_row
+        sheet.set_row_pixels(row, height + 2 * DRAWING_PAD)
+        chart.set_size({"width": width, "height": height})
+        sheet.insert_chart(row, 0, chart, {"y_offset": DRAWING_PAD})
+        return row + 1
 
     def _block_image(self, block: RImage, sheet, row):
+        caption_px = 0
+        if block.caption:
+            self._line(sheet, row, block.caption, align=block.align, valign="bottom",
+                       font_color=self.theme.colors.muted)
+            caption_px = math.ceil(sheet.row_sizes[row][0] * 96 / 72) + 4
         if block.image is not None:
             width = self.columns * self.column_pixels / 96
             w, h = block.size_in(width)
+            w, h = limit_height(w, h, (self.graphic_px - caption_px) / 96)
             image = block.image
             if block.fit == "cover":
                 image = fit_image(image, w, h, "cover").image
             x = {"left": 0, "right": width - w}.get(block.align, (width - w) / 2)
-            next_row = row + max(1, math.ceil(h * 96 / ROW_PIXELS))
-            _check_range(sheet, next_row - 1, 0)
+            _check_range(sheet, row, 0)
+            sheet.set_row_pixels(row, math.ceil(h * 96) + 2 * DRAWING_PAD + caption_px)
             self._insert_image(sheet, row, image, x, w, h, block.caption or "")
-            row = next_row
-        if block.caption:
-            row = self._line(sheet, row, block.caption, align=block.align, font_color=self.theme.colors.muted)
-        return row
+        return row + int(bool(block.image or block.caption))
 
     @staticmethod
     def _insert_image(sheet, row, source: ImageData, x, w, h, description):
@@ -576,6 +588,7 @@ class XlsxRenderer(Renderer):
                 "image_data": source.stream(),
                 "description": description,
                 "x_offset": round(x * 96),
+                "y_offset": DRAWING_PAD,
                 "x_scale": w * (x_dpi or 96) / source.width,
                 "y_scale": h * (y_dpi or 96) / source.height,
             },

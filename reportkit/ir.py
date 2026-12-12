@@ -16,6 +16,7 @@ from .schema import PageSetup
 from .theme import Theme
 
 PAPER_MM = {"A4": (210, 297), "A3": (297, 420), "Letter": (215.9, 279.4)}
+SLIDE_IN = {"16:9": (13.333, 7.5), "4:3": (10.0, 7.5)}
 
 
 @dataclass
@@ -311,6 +312,9 @@ class RPage:
     background: RBackground | None = None
     toc: list[TocEntry] = field(default_factory=list)
     header: RBand | None = None
+    parent_id: str | None = None
+    depth: int = 0
+    breadcrumb: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -335,7 +339,14 @@ class Document:
     def linked_pages(self) -> set[str]:
         return {b.page_id for page in self.pages for b in walk_blocks(page.blocks) if isinstance(b, RLink) and b.page_id}
 
-    # 종이 크기 (portrait/landscape 반영), 인치
+    @property
+    def slide_inches(self) -> tuple[float, float]:
+        if self.setup.slide == "paper":
+            w, h = self.paper_mm
+            return w / 25.4, h / 25.4
+        return SLIDE_IN[self.setup.slide]
+
+    # 종이 크기 (portrait/landscape 반영), mm
     @property
     def paper_mm(self) -> tuple[float, float]:
         w, h = PAPER_MM[self.setup.size]
@@ -344,6 +355,9 @@ class Document:
     @property
     def content_width_in(self) -> float:
         return (self.paper_mm[0] - 2 * self.setup.margin_mm) / 25.4
+
+    def content_height_in(self, page: RPage) -> float:
+        return (self.paper_mm[1] - self.page_margin_top_mm(page) - self.margin_bottom_mm) / 25.4
 
     # 머리글/바닥글 띠가 여백보다 크면 여백을 늘린다 (본문과 겹치지 않게)
     @property

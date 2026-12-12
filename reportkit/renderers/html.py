@@ -44,8 +44,12 @@ class HtmlRenderer(Renderer):
             lstrip_blocks=True,
         )
 
-    def to_string(self, doc: Document, *, print_css: str = "") -> str:
-        cw = doc.content_width_in
+    def to_string(self, doc: Document, *, print_css: str = "", slide_preview: bool = False) -> str:
+        page_mm = doc.paper_mm
+        if slide_preview and doc.setup.slide != "paper":
+            w, h = doc.slide_inches
+            page_mm = (round(w * 25.4, 6), round(h * 25.4, 6))
+        cw = (page_mm[0] - 2 * doc.setup.margin_mm) / 25.4
 
         # 차트 SVG 는 그려질 실제 폭으로 만들어야 글자 크기가 맞는다 → flex 자식 폭을 미리 계산
         widths: dict[int, float] = {}
@@ -99,7 +103,7 @@ class HtmlRenderer(Renderer):
             return " ".join(parts)
 
         def band_prims(band: RBand, n: int, total: int):
-            return layout_band(band, doc.paper_mm[0], doc.setup.margin_mm, n, total)
+            return layout_band(band, page_mm[0], doc.setup.margin_mm, n, total)
 
         def band_css(band: RBand) -> str:
             return bg_css(RBackground(image=band.image, color=band.background, fit=band.image_fit))
@@ -154,6 +158,7 @@ class HtmlRenderer(Renderer):
         tpl = self.env.get_template("report.html.j2")
         return tpl.render(
             doc=doc,
+            page_mm=page_mm,
             theme=doc.theme,
             print_mode=self.print_mode,
             editor_preview=self.editor_preview,

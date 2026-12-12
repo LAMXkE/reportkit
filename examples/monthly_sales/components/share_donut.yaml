@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
+# 컴포넌트: 판매 채널 비중 도넛 차트.
+type: chart
+chart: donut
+with:
+  title: 판매 채널 비중
+title: "{{ i18n.summary.channel_title if (i18n is defined and title == '판매 채널 비중') else title }}"
+data: channels
+x: channel
+series:
+  - { field: share, label: "{{ i18n.summary.share if i18n is defined else '비중' }}" }
+value_format: percent
+legend: true
+height: 2.9

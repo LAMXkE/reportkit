@@ -1,3 +1,6 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -19,6 +22,8 @@ dependencies = [
   "XlsxWriter>=3.2.9",
   "python-hwpx>=7.3.1,<8",
   "reportlab>=4.0",     # 기본 PDF 엔진
+  "pypdfium2>=4.30,<6", # 출력 미리보기
+  "pywin32>=306; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

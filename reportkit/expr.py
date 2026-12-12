@@ -11,9 +11,10 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from typing import Any
 
-from jinja2 import ChainableUndefined, StrictUndefined, Undefined
+from jinja2 import ChainableUndefined, StrictUndefined, TemplateError, Undefined, meta, nodes
 from jinja2.sandbox import SandboxedEnvironment
 
 from .formatting import format_value, to_number
@@ -33,15 +34,96 @@ def _pluck(rows: Any, field: str) -> list[Any]:
     return [(r or {}).get(field) for r in rows or []]
 
 
+def _make_env(*, strict: bool = False) -> SandboxedEnvironment:
+    env = SandboxedEnvironment(
+        undefined=StrictUndefined if strict else ChainableUndefined,
+        autoescape=False,
+    )
+    env.filters.update(fmt=format_value, sum_by=_sum_by, pluck=_pluck)
+    env.globals.update(fmt=format_value)
+    return env
+
+
+_PARSE_ENV = _make_env(strict=False)
+
+
+def extract_template_vars(source: str, *, is_expr: bool = False) -> list[str]:
+    """템플릿/표현식 문자열에서 선언되지 않은 외부 변수 이름을 등장 순서대로 추출한다."""
+    if not isinstance(source, str):
+        return []
+    if "{{" not in source and "{%" not in source:
+        if not is_expr:
+            return []
+        code = source.strip()
+        if not code:
+            return []
+        template_src = f"{{{{ {code} }}}}"
+    else:
+        template_src = source
+    try:
+        ast = _PARSE_ENV.parse(template_src)
+    except TemplateError:
+        return []
+    undeclared = meta.find_undeclared_variables(ast)
+    if not undeclared:
+        return []
+    ordered: list[str] = []
+    seen: set[str] = set()
+    for node in ast.find_all(nodes.Name):
+        if node.name in undeclared and node.name not in seen:
+            seen.add(node.name)
+            ordered.append(node.name)
+    ordered.extend(sorted(undeclared - seen))
+    return ordered
+
+
+def extract_spec_vars(
+    spec: Any,
+    *,
+    reserved: Collection[str] = ("loop", "item", "page", "pages", "i18n", "report", "data", "format", "fmt"),
+    skip_flex_items: bool = False,
+) -> list[str]:
+    """블록/페이지 스펙(dict/list)에서 참조하는 외부 변수 이름을 등장 순서대로 추출한다."""
+    reserved_set = frozenset(reserved)
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def walk(node: Any, *, expr_key: bool = False, bound: frozenset[str] = frozenset()) -> None:
+        if isinstance(node, str):
+            for name in extract_template_vars(node, is_expr=expr_key):
+                if name not in reserved_set and name not in bound and name not in seen:
+                    seen.add(name)
+                    found.append(name)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, bound=bound)
+        elif isinstance(node, dict):
+            local = set(bound)
+            if isinstance(node.get("repeat"), dict):
+                as_name = node["repeat"].get("as") or "item"
+                if isinstance(as_name, str):
+                    local.add(as_name)
+            for k, v in node.items():
+                if skip_flex_items and k == "items" and node.get("type") == "flex":
+                    continue
+                if k == "when":
+                    walk(v, expr_key=True, bound=bound)
+                elif k == "repeat" and isinstance(v, dict):
+                    for rk, rv in v.items():
+                        walk(rv, expr_key=(rk == "over"), bound=bound)
+                elif k == "columns" and node.get("type") == "table":
+                    walk(v, bound=frozenset(local | {"row"}))
+                else:
+                    walk(v, bound=frozenset(local))
+
+    walk(spec)
+    return found
+
+
 class Evaluator:
     def __init__(self, strict: bool = False):
         self.strict = strict
-        self.env = SandboxedEnvironment(
-            undefined=StrictUndefined if strict else ChainableUndefined,
-            autoescape=False,
-        )
-        self.env.filters.update(fmt=format_value, sum_by=_sum_by, pluck=_pluck)
-        self.env.globals.update(fmt=format_value)
+        self.env = _make_env(strict=strict)
         self._expr_cache: dict[str, Any] = {}
         self._tpl_cache: dict[str, Any] = {}
 

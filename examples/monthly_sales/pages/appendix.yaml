@@ -1,24 +1,24 @@
 # yaml-language-server: $schema=../../../schemas/page.schema.json
 id: appendix
-title: 부록
+title: "{{ i18n.appendix.title }}"
 when: "{{ notes }}"          # notes 데이터가 없으면 켜져 있어도 출력 안 함
 blocks:
   - type: heading
-    text: 데이터 기준
+    text: "{{ i18n.appendix.data_basis }}"
   - type: kv
     columns: 1
     items:
-      - { label: 데이터 출처, value: "{{ notes.source }}" }
-      - { label: 금액 기준, value: "{{ notes.fx }}" }
-      - { label: 문의, value: "{{ notes.contact }}" }
+      - { label: "{{ i18n.appendix.source }}", value: "{{ i18n.data_labels.notes.get(notes.source, notes.source) }}" }
+      - { label: "{{ i18n.appendix.fx }}", value: "{{ i18n.data_labels.notes.get(notes.fx, notes.fx) }}" }
+      - { label: "{{ i18n.appendix.contact }}", value: "{{ i18n.data_labels.notes.get(notes.contact, notes.contact) }}" }
   - type: divider
   - type: heading
-    text: 월별 원자료
+    text: "{{ i18n.appendix.monthly_raw }}"
   - type: table
     data: monthly
     columns:
-      - { field: month, label: 월 }
-      - { field: revenue, label: 매출, format: won }
-      - { field: cost, label: 비용, format: won }
-      - { field: profit, label: 영업이익, format: won }
-    total: { sum: [revenue, cost, profit] }
+      - { field: month, label: "{{ i18n.appendix.month }}", value: "{{ i18n.data_labels.months.get(row.month, row.month) }}" }
+      - { field: revenue, label: "{{ i18n.common.revenue }}", format: "{{ i18n.formats.currency_unit }}" }
+      - { field: cost, label: "{{ i18n.appendix.cost }}", format: "{{ i18n.formats.currency_unit }}" }
+      - { field: profit, label: "{{ i18n.common.profit }}", format: "{{ i18n.formats.currency_unit }}" }
+    total: { label: "{{ i18n.common.total }}", sum: [revenue, cost, profit] }

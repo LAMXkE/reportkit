@@ -1,0 +1,111 @@
+report:
+  title: "{company} 월간 매출 리포트"
+  author: 경영기획팀
+
+footer:
+  confidential: 대외비
+
+formats:
+  compact: compact_ko
+  currency_unit: won
+
+common:
+  product: 제품
+  category: 구분
+  revenue: 매출
+  profit: 영업이익
+  total: 합계
+  yoy: 전년 대비
+  note: 비고
+
+cover:
+  intro: "{year}년 1월부터 {month}월까지의 매출, 제품, 지역별 실적을 정리했습니다."
+
+month_names:
+  "1": "1"
+  "2": "2"
+  "3": "3"
+  "4": "4"
+  "5": "5"
+  "6": "6"
+  "7": "7"
+  "8": "8"
+  "9": "9"
+  "10": "10"
+  "11": "11"
+  "12": "12"
+
+toc:
+  title: 목차
+
+summary:
+  title: 핵심 요약
+  subtitle: "{period} 기준 누적 실적"
+  trend_title: 월별 매출·이익 추이
+  channel_title: 판매 채널 비중
+  share: 비중
+
+products:
+  title: 제품별 실적
+  chart_title: 제품별 누적 매출
+  table_title: 제품 상세
+  units: 판매수량
+  yoy: 전년비
+  margin: 이익률
+  est_profit: 이익(추정)
+  footnote: "이익(추정) = 매출 × 이익률. 서비스 매출에는 설치·이전 비용이 포함됩니다."
+
+showcase:
+  title: 주력 제품
+  badge: 구분
+  disclaimer: 제품 이미지는 예시용 일러스트입니다.
+
+region:
+  title: "{name} 실적"
+  subtitle: "담당 {manager} · 매장 {stores}개"
+  attainment: 목표 달성률
+  customers: 고객 수
+  quarterly_chart: 분기별 실적 vs 목표
+  actual: 실적
+  target: 목표
+  top_products: 주요 제품
+
+target_alert:
+  title: "{name} 목표 미달"
+  body: "목표 대비 {gap} 부족합니다."
+
+components:
+  kpi_cards:
+    label: KPI 카드
+  highlights_callout:
+    label: 핵심 하이라이트
+  trend_chart:
+    label: 월별 매출·이익 추이
+  share_donut:
+    label: 판매 채널 비중
+  target_alert:
+    label: 목표 미달 경고
+
+appendix:
+  title: 부록
+  data_basis: 데이터 기준
+  source: 데이터 출처
+  fx: 금액 기준
+  contact: 문의
+  monthly_raw: 월별 원자료
+  month: 월
+  cost: 비용
+
+data_labels:
+  companies: {}
+  divisions: {}
+  periods: {}
+  highlights: {}
+  products: {}
+  categories: {}
+  regions: {}
+  managers: {}
+  featured_tags: {}
+  featured_descs: {}
+  notes: {}
+  months: {}

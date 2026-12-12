@@ -492,6 +492,64 @@ def test_examples_render_strict(tmp_path, name):
     assert all(p.stat().st_size > 5000 for p in res.values())
 
 
+def test_monthly_sales_english_strict(tmp_path):
+    import re
+
+    rep = Report.load(EXAMPLE)
+    doc = rep.build(DATA, lang="en", pages={"appendix": True}, strict=True)
+    assert doc.lang == "en"
+    assert doc.title == "Hanbit Corp. Monthly Sales Report"
+    assert doc.subtitle == "Living Appliances Division"
+    assert doc.author == "Corporate Planning Team"
+    assert [p.title for p in doc.pages] == [
+        "Hanbit Corp. Monthly Sales Report",
+        "Table of Contents",
+        "Executive Summary",
+        "Product Performance",
+        "Featured Products",
+        "Seoul Metro Performance",
+        "Chungcheong Performance",
+        "Yeongnam Performance",
+        "Appendix",
+    ]
+    summary = next(p for p in doc.pages if p.id == "summary")
+    kpis = summary.blocks[0].items
+    assert kpis[0].label == "Cumulative Revenue"
+    assert kpis[0].value == "9.2B"
+    assert kpis[0].delta == "+8.1%"
+    assert kpis[0].delta_label == "YoY"
+    assert summary.blocks[2].title == "Monthly Revenue & Profit Trend"
+    assert summary.blocks[2].categories[:2] == ["Jan", "Feb"]
+    assert summary.blocks[3].title == "Sales Channel Share"
+    assert "Online Mall" in summary.blocks[3].categories
+
+    chungcheong = next(p for p in doc.pages if p.id == "region-2")
+    alert_text = chungcheong.blocks[1].paragraphs[0].plain
+    assert "Chungcheong Below Target" in alert_text
+    assert "70M" in alert_text
+
+    res = rep.render(
+        DATA, formats=["html", "docx", "pptx", "pdf"], out_dir=tmp_path, lang="en", strict=True
+    )
+    assert all(p.stat().st_size > 5000 for p in res.values())
+
+    html = res["html"].read_text(encoding="utf-8")
+    assert '<html lang="en">' in html
+    assert "Executive Summary" in html
+    assert "Product Performance" in html
+    assert re.findall(r"[가-힣]+", html.split("<body", 1)[1]) == []
+
+    d = Docx(res["docx"])
+    assert [p.text for p in d.paragraphs if p.style.name == "Heading 1"][:2] == [
+        "Executive Summary",
+        "Product Performance",
+    ]
+
+    prs = Presentation(res["pptx"])
+    charts = [s for slide in prs.slides for s in slide.shapes if s.has_chart]
+    assert len(prs.slides) >= 8 and len(charts) == 6
+
+
 @pytest.mark.parametrize(
     "args, expected",
     [
@@ -923,3 +981,456 @@ def test_two_line_header(tmp_path):
     assert p["왼2"].y > p["왼1"].y
     for fmt in ("html", "pdf", "docx", "pptx"):
         rep.render({}, formats=[fmt], out_dir=tmp_path / "o")
+
+
+def _assert_no_chart_clipping(chart, width_in: float) -> None:
+    import xml.etree.ElementTree as ET
+
+    import matplotlib.pyplot as plt
+
+    from reportkit.charts import (
+        _DRAWERS,
+        _available_fonts,
+        _fit_cartesian_layout,
+        _fit_pie_layout,
+        render_chart,
+    )
+    from reportkit.theme import Theme
+
+    theme = Theme()
+    fonts = tuple(_available_fonts(tuple(theme.fonts.body)))
+    rc = {
+        "font.family": "sans-serif",
+        "font.sans-serif": list(fonts),
+        "font.size": theme.sizes.small,
+        "axes.unicode_minus": False,
+        "svg.fonttype": "none",
+        "text.color": theme.colors.text,
+    }
+    with plt.rc_context(rc):
+        fig, ax = plt.subplots(figsize=(width_in, chart.height), dpi=200)
+        _DRAWERS[chart.chart](ax, chart, theme)
+        if chart.chart in ("pie", "donut"):
+            _fit_pie_layout(fig, ax, chart, theme, fonts, 200)
+        else:
+            _fit_cartesian_layout(fig, ax, chart, theme, fonts, 200)
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        fb = fig.bbox
+        title_art = ax._left_title if ax._left_title.get_text() else ax.title
+        artists = [
+            *[("title", title_art) for _ in [0] if title_art.get_text()],
+            *[("xtick", t) for t in ax.get_xticklabels() if t.get_text()],
+            *[("ytick", t) for t in ax.get_yticklabels() if t.get_text()],
+            *[("text", t) for t in ax.texts if t.get_text()],
+        ]
+        if ax.get_legend():
+            artists.append(("legend", ax.get_legend()))
+        for kind, artist in artists:
+            bb = artist.get_window_extent(renderer)
+            assert bb.x0 >= fb.x0 + 1 and bb.x1 <= fb.x1 - 1, f"{kind} clipped horizontally: {bb} vs {fb}"
+            assert bb.y0 >= fb.y0 + 1 and bb.y1 <= fb.y1 - 1, f"{kind} clipped vertically: {bb} vs {fb}"
+        if title_art.get_text() and ax.get_legend():
+            tb = title_art.get_window_extent(renderer)
+            lb = ax.get_legend().get_window_extent(renderer)
+            assert tb.x1 <= lb.x0 or lb.x1 <= tb.x0 or tb.y1 <= lb.y0 or lb.y1 <= tb.y0, (
+                f"title overlaps legend: {tb} vs {lb}"
+            )
+        if chart.chart == "hbar":
+            ybbs = [t.get_window_extent(renderer) for t in ax.get_yticklabels() if t.get_text()]
+            for i in range(len(ybbs) - 1):
+                assert ybbs[i].y0 >= ybbs[i + 1].y1 - 1, f"hbar yticks overlap: {ybbs[i]} vs {ybbs[i + 1]}"
+        plt.close(fig)
+
+    svg = render_chart(chart, theme, width_in=width_in, fmt="svg").decode("utf-8")
+    root = ET.fromstring(svg)
+    assert root.attrib["width"] == "100%"
+    _, _, vw, vh = (float(x) for x in root.attrib["viewBox"].split())
+    assert vw == pytest.approx(width_in * 72.0, abs=0.5)
+    ns = {"svg": "http://www.w3.org/2000/svg"}
+    import re
+
+    translate_re = re.compile(r"translate\(([-0-9.]+)[ ,]+([-0-9.]+)\)")
+    for text_el in root.findall(".//svg:text", ns):
+        if "x" in text_el.attrib and "y" in text_el.attrib:
+            coords = [(float(text_el.attrib["x"]), float(text_el.attrib["y"]))]
+        else:
+            m = translate_re.search(text_el.attrib.get("transform", ""))
+            assert m is not None, f"SVG text missing coordinates: {ET.tostring(text_el, encoding='unicode')}"
+            coords = [(float(m.group(1)), float(m.group(2)))]
+        for x, y in coords:
+            assert 0.0 <= x <= vw and 0.0 <= y <= vh, (
+                f"SVG text anchor outside viewBox: {(x, y)} vs {(vw, vh)}"
+            )
+
+
+def test_narrow_charts_do_not_clip_text():
+    from reportkit.ir import RChart, RSeries
+    from reportkit.theme import Theme
+
+    palette = Theme().colors.palette
+    cases = [
+        (
+            2.8,
+            RChart(
+                chart="donut",
+                title="판매 채널 비중",
+                categories=["자사 직영 온라인몰", "전국 대형마트", "모바일 간편결제 앱", "해외 직구 플랫폼"],
+                series=[RSeries("매출", [42, 28, 18, 12], palette[0])],
+                point_colors=palette[:4],
+                height=3.0,
+                legend=True,
+            ),
+        ),
+        (
+            1.7,
+            RChart(
+                chart="pie",
+                title="2026년 1분기 판매 채널별 매출 비중 현황",
+                categories=["온라인 직영몰", "대형마트 오프라인", "모바일 앱", "기타 채널"],
+                series=[RSeries("비중", [45, 25, 20, 10], palette[0])],
+                point_colors=palette[:4],
+                height=2.6,
+                legend=True,
+            ),
+        ),
+        (
+            6.85,
+            RChart(
+                chart="donut",
+                title="판매 채널 비중",
+                categories=["온라인몰", "대형마트", "모바일", "기타"],
+                series=[RSeries("비중", [45, 25, 20, 10], palette[0])],
+                point_colors=palette[:4],
+                height=3.0,
+                legend=True,
+                value_format="won",
+            ),
+        ),
+        (
+            2.28,
+            RChart(
+                chart="hbar",
+                title="제품군별 연간 누적 매출액 현황 (백만원)",
+                categories=[
+                    "클라우드 보안 솔루션 엔터프라이즈",
+                    "AI 기반 이상징후 탐지 플랫폼",
+                    "차세대 네트워크 어플라이언스",
+                    "기타 유지보수",
+                ],
+                series=[RSeries("2026년 실적", [1420, 985, 312, 140], palette[0])],
+                height=2.8,
+                show_values=True,
+                legend=True,
+                value_format="won",
+            ),
+        ),
+        (
+            2.28,
+            RChart(
+                chart="bar",
+                title="분기별 채널 매출 추이 비교",
+                categories=[
+                    "온라인 직영몰",
+                    "오프라인 매장",
+                    "모바일 앱",
+                    "B2B 직판",
+                    "제휴 파트너",
+                    "해외 마켓",
+                ],
+                series=[
+                    RSeries("전년 동기 매출", [120, 95, 80, 110, 65, 50], palette[0]),
+                    RSeries("당기 매출 실적", [145, 88, 112, 130, 74, 68], palette[1]),
+                ],
+                height=2.8,
+                show_values=True,
+                legend=True,
+            ),
+        ),
+        (
+            2.28,
+            RChart(
+                chart="stacked_bar",
+                title="월별 비용 구성 및 합계 현황",
+                categories=["1월 매출", "2월 매출", "3월 매출", "4월 매출"],
+                series=[
+                    RSeries("인건비 및 복리후생", [40, 42, 45, 48], palette[0]),
+                    RSeries("마케팅 및 광고비", [25, 30, 28, 35], palette[1]),
+                    RSeries("인프라 운영비용", [15, 18, 16, 20], palette[2]),
+                ],
+                height=2.6,
+                show_values=True,
+                legend=True,
+            ),
+        ),
+        (
+            2.28,
+            RChart(
+                chart="line",
+                title="월간 순이익 추이 (단위: 만원)",
+                categories=["1월", "2월", "3월", "4월", "5월", "6월"],
+                series=[RSeries("순이익", [125000, 98000, 142000, 189000, 165000, 210000], palette[0])],
+                height=2.4,
+                show_values=True,
+                legend=True,
+                value_format="number",
+            ),
+        ),
+        (
+            1.7,
+            RChart(
+                chart="area",
+                title="누적 가입자 수 증가 추이",
+                categories=["Q1", "Q2", "Q3", "Q4"],
+                series=[RSeries("신규 가입자", [1200, 2400, 3900, 5800], palette[0])],
+                height=2.2,
+                show_values=True,
+                legend=False,
+                value_format="number",
+            ),
+        ),
+    ]
+    for width_in, chart in cases:
+        _assert_no_chart_clipping(chart, width_in)
+
+
+def test_chart_edge_cases_render_without_clipping():
+    from reportkit.ir import RChart, RSeries
+    from reportkit.theme import Theme
+
+    palette = Theme().colors.palette
+    cases = [
+        (
+            3.3,
+            RChart(
+                chart="bar",
+                title="빈 차트",
+                categories=[],
+                series=[RSeries("매출", [], palette[0])],
+                height=2.5,
+                show_values=True,
+                legend=True,
+            ),
+        ),
+        (
+            3.3,
+            RChart(
+                chart="donut",
+                title="0 데이터 도넛",
+                categories=["A", "B"],
+                series=[RSeries("v", [0, 0], palette[0])],
+                point_colors=palette[:2],
+                height=2.5,
+                legend=True,
+            ),
+        ),
+        (
+            3.3,
+            RChart(
+                chart="bar",
+                title="음수 포함 막대",
+                categories=["1분기", "2분기", "3분기", "4분기"],
+                series=[RSeries("손익", [-120, 45, -35, 210], palette[0])],
+                height=2.6,
+                show_values=True,
+                legend=True,
+                value_format="won",
+            ),
+        ),
+        (
+            3.3,
+            RChart(
+                chart="hbar",
+                title="음수 가로 막대",
+                categories=["영업1팀", "영업2팀", "마케팅팀"],
+                series=[RSeries("손익", [-850, 1200, -320], palette[0])],
+                height=2.6,
+                show_values=True,
+            ),
+        ),
+        (
+            2.28,
+            RChart(
+                chart="line",
+                title="단일 포인트",
+                categories=["2026년 1분기"],
+                series=[RSeries("매출", [1234567], palette[0])],
+                height=2.4,
+                show_values=True,
+                legend=True,
+                value_format="won",
+            ),
+        ),
+    ]
+    for width_in, chart in cases:
+        _assert_no_chart_clipping(chart, width_in)
+
+
+# ------------------------------------------------------------ 계층적 하위 페이지(parent)
+@pytest.mark.parametrize(
+    "pages, expected_msg",
+    [
+        ([{"id": "a", "parent": "missing", "blocks": []}], "없는 parent"),
+        ([{"id": "a", "parent": "a", "blocks": []}], "자기 자신"),
+        (
+            [
+                {"id": "a", "parent": "b", "blocks": []},
+                {"id": "b", "parent": "a", "blocks": []},
+            ],
+            "순환 참조",
+        ),
+        (
+            [
+                {"id": "a", "parent": "c", "blocks": []},
+                {"id": "b", "parent": "a", "blocks": []},
+                {"id": "c", "parent": "b", "blocks": []},
+            ],
+            "순환 참조",
+        ),
+    ],
+)
+def test_parent_validation_errors(tmp_path, pages, expected_msg):
+    path = tmp_path / "bad_parent.yaml"
+    path.write_text(
+        yaml.safe_dump({"report": {"title": "Bad"}, "pages": pages}, allow_unicode=True),
+        encoding="utf-8",
+    )
+    with pytest.raises(TemplateError, match=expected_msg):
+        Report.load(path)
+
+
+def test_hierarchical_subpages_toc_and_breadcrumbs_across_formats(tmp_path):
+    from hwpx.tools.package_validator import validate_package
+    from openpyxl import load_workbook
+
+    from reportkit import FORMATS
+
+    path = tmp_path / "hierarchy.yaml"
+    path.write_text(
+        """
+report: {title: Hierarchy Report, lang: en}
+pages:
+  - id: cover
+    layout: cover
+    title: Hierarchy Report
+  - id: toc1
+    layout: toc
+    title: Contents (Pages)
+    toc_depth: 1
+  - id: toc2
+    layout: toc
+    title: Contents (Full)
+    toc_depth: 2
+  - id: sec1
+    title: Section 1
+    blocks:
+      - {type: text, text: Root section body}
+  - id: sub1
+    parent: sec1
+    title: Sub 1
+    subtitle: Child subtitle
+    blocks:
+      - {type: heading, text: Sub 1 Detail, level: 2}
+      - {type: text, text: Child body}
+  - id: sub2
+    parent: sub1
+    title: Sub 2
+    blocks:
+      - {type: heading, text: Sub 2 Detail, level: 2}
+      - {type: text, text: Grandchild body}
+  - id: disabled_parent
+    enabled: false
+    title: Disabled Parent
+    blocks: []
+  - id: orphan_child
+    parent: disabled_parent
+    title: Orphan Child
+    blocks: [{type: text, text: Should be root depth}]
+  - id: disabled_mid
+    parent: sec1
+    enabled: false
+    title: Disabled Mid
+    blocks: []
+  - id: skipped_mid_child
+    parent: disabled_mid
+    title: Skipped Mid Child
+    blocks: [{type: text, text: Inherits sec1}]
+""".lstrip(),
+        encoding="utf-8",
+    )
+    report = Report.load(path)
+    doc = report.build({})
+    by_id = {p.id: p for p in doc.pages}
+
+    assert by_id["sec1"].depth == 0 and by_id["sec1"].breadcrumb == []
+    assert by_id["sub1"].parent_id == "sec1"
+    assert by_id["sub1"].depth == 1 and by_id["sub1"].breadcrumb == ["Section 1"]
+    assert by_id["sub2"].parent_id == "sub1"
+    assert by_id["sub2"].depth == 2 and by_id["sub2"].breadcrumb == ["Section 1", "Sub 1"]
+    assert by_id["orphan_child"].depth == 0 and by_id["orphan_child"].breadcrumb == []
+    assert by_id["skipped_mid_child"].depth == 1 and by_id["skipped_mid_child"].breadcrumb == ["Section 1"]
+
+    assert [(e.level, e.title) for e in by_id["toc1"].toc] == [
+        (1, "Section 1"),
+        (2, "Sub 1"),
+        (3, "Sub 2"),
+        (1, "Orphan Child"),
+        (2, "Skipped Mid Child"),
+    ]
+    assert [(e.level, e.title) for e in by_id["toc2"].toc] == [
+        (1, "Section 1"),
+        (2, "Sub 1"),
+        (3, "Sub 1 Detail"),
+        (3, "Sub 2"),
+        (4, "Sub 2 Detail"),
+        (1, "Orphan Child"),
+        (2, "Skipped Mid Child"),
+    ]
+
+    out = report.render({}, formats=FORMATS, out_dir=tmp_path / "out")
+
+    html = out["html"].read_text(encoding="utf-8")
+    assert '<p class="page__crumb">Section 1 › Sub 1</p>' in html
+    for lvl in range(1, 5):
+        assert f"toc__item--{lvl}" in html
+
+    pdf = PdfReader(out["pdf"])
+    pdf_text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+    assert "Section 1 › Sub 1" in pdf_text
+    assert "Sub 2 Detail" in pdf_text
+
+    word = Docx(out["docx"])
+    assert "TOC 4" in [s.name for s in word.styles]
+    doc_paras = [p.text for p in word.paragraphs]
+    assert "Section 1 › Sub 1" in doc_paras
+    style_by_text = {
+        p.text: p.style.name for p in word.paragraphs if p.text and p.style.name.startswith("Heading")
+    }
+    assert style_by_text["Section 1"] == "Heading 1"
+    assert style_by_text["Sub 1"] == "Heading 2"
+    assert style_by_text["Sub 2"] == "Heading 3"
+    assert style_by_text["Sub 2 Detail"] == "Heading 5"
+    instr_texts = "".join(word._element.xpath(".//w:instrText/text()"))
+    assert 'TOC \\o "1-5"' in instr_texts
+
+    prs = Presentation(out["pptx"])
+    toc_slide = prs.slides[2]
+    toc_lefts = {
+        sh.text.split("\t")[0]: sh.left
+        for sh in toc_slide.shapes
+        if sh.has_text_frame and sh.text.split("\t")[0] in {"Section 1", "Sub 1", "Sub 2", "Sub 2 Detail"}
+    }
+    assert toc_lefts["Section 1"] < toc_lefts["Sub 1"] < toc_lefts["Sub 2"] < toc_lefts["Sub 2 Detail"]
+    sub2_slide_texts = [sh.text for sh in prs.slides[5].shapes if sh.has_text_frame]
+    assert any("Section 1 › Sub 1" in t for t in sub2_slide_texts)
+
+    wb = load_workbook(out["xlsx"])
+    toc2_sheet = wb["Contents (Full)"]
+    toc_labels = [row[0].value for row in toc2_sheet.iter_rows(max_col=1) if row[0].value]
+    assert "    Sub 1" in toc_labels
+    assert "        Sub 2" in toc_labels
+    assert "            Sub 2 Detail" in toc_labels
+    wb.close()
+
+    pkg = validate_package(out["hwpx"])
+    assert pkg.ok, pkg

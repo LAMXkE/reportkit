@@ -313,6 +313,8 @@ class Repeat(_Model):
 
 class Page(_Model):
     id: str
+    parent: str | None = None
+    """상위 페이지 ID. 지정하면 해당 페이지의 하위 페이지(subpage)로 계층 및 목차에 배치된다."""
     title: str | None = None
     subtitle: str | None = None
     enabled: bool = True

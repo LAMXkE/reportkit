@@ -3,5 +3,5 @@
 # toc_depth: 2 로 하면 페이지 안 heading 도 포함.
 id: toc
 layout: toc
-title: 목차
+title: "{{ i18n.toc.title }}"
 toc_depth: 1

@@ -2621,6 +2621,18 @@
       "title": "Id",
       "type": "string"
     },
+    "parent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent"
+    },
     "title": {
       "anyOf": [
         {

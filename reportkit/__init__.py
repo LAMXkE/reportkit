@@ -53,6 +53,7 @@ class Report:
         pages: dict[str, Any] | None = None,
         strict: bool = False,
         fmt: str | None = None,
+        editor_preview: bool = False,
     ) -> Document:
         """데이터를 채운 중간 문서(IR) 생성. 렌더링 없이 검사/테스트할 때 유용.
 
@@ -67,7 +68,9 @@ class Report:
             raise ResolveError(f"없는 언어: {lang!r} (있는 언어: {', '.join(available)})")
         if isinstance(data, (str, Path)):
             data = json.loads(Path(data).read_text(encoding="utf-8"))
-        return Resolver(self.template, self.base_dir, self.theme, strict).resolve(
+        return Resolver(
+            self.template, self.base_dir, self.theme, strict, editor_preview=editor_preview,
+        ).resolve(
             data,
             profile=profile,
             pages=pages,
@@ -104,9 +107,14 @@ class Report:
     ) -> dict[str, Path]:
         """formats 를 생략하면 템플릿의 formats 전부 (템플릿에도 없으면 html).
         options: 렌더러 옵션. 예) {"pdf_engine": "chrome"}"""
+        self.last_warnings = None
+        if isinstance(formats, str):
+            formats = [formats]
         if formats is None:
             formats = self.template.formats or ["html"]
         formats = list(dict.fromkeys(formats))
+        if not formats:
+            raise ValueError("출력 포맷을 한 개 이상 지정하세요.")
         for fmt in formats:  # 하나라도 허용되지 않으면 아무것도 만들지 않는다
             self.check_format(fmt)
         if isinstance(data, (str, Path)):

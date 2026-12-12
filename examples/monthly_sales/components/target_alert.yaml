@@ -7,4 +7,9 @@ tone: callout
 with:
   unit: compact_ko          # 기본값. include 쪽 with 에서 덮어쓸 수 있다
 when: "{{ actual < target }}"
-text: "**{{ name }} 목표 미달** — 목표 대비 {{ (target - actual) | fmt(unit) }} 부족합니다."
+text: >-
+  {% if i18n is defined -%}
+  **{{ i18n.target_alert.title | replace('{name}', i18n.data_labels.regions.get(name, name)) }}** — {{ i18n.target_alert.body | replace('{gap}', (target - actual) | fmt(i18n.formats.compact if unit == 'compact_ko' else unit)) }}
+  {%- else -%}
+  **{{ name }} 목표 미달** — 목표 대비 {{ (target - actual) | fmt(unit) }} 부족합니다.
+  {%- endif %}

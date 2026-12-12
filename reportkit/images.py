@@ -100,6 +100,15 @@ def load_image(src: str | bytes | Path, base_dir: Path) -> ImageData:
         raise ImageError(f"이미지 소스를 해석할 수 없습니다: {s[:60]}...") from e
 
 
+def limit_height(width: float, height: float, available: float) -> tuple[float, float]:
+    """Shrink an indivisible graphic proportionally to fit a fresh page."""
+    if available <= 0:
+        raise ValueError("그림을 넣을 본문 공간이 없습니다. 용지 여백과 캡션 길이를 확인하세요.")
+    if height > available:
+        return width * available / height, available
+    return width, height
+
+
 def with_opacity(img: ImageData, opacity: float) -> ImageData:
     """투명도를 픽셀에 미리 적용 (PDF/DOCX/PPTX 모두 같은 결과)."""
     if opacity >= 0.999:

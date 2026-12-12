@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/page.schema.json
+# 컴포넌트: 핵심 KPI 카드 목록.
+type: metrics
+items: kpis

@@ -1,0 +1,169 @@
+report:
+  title: "{company} Monthly Sales Report"
+  author: Corporate Planning Team
+
+footer:
+  confidential: Confidential
+
+formats:
+  compact: compact
+  currency_unit: "currency:KRW"
+
+format_aliases:
+  compact_ko: compact
+
+common:
+  product: Product
+  category: Category
+  revenue: Revenue
+  profit: Operating Profit
+  total: Total
+  yoy: YoY
+  note: Notes
+
+cover:
+  intro: "Summary of revenue, product, and regional performance from January through {month_name} {year}."
+
+month_names:
+  "1": January
+  "2": February
+  "3": March
+  "4": April
+  "5": May
+  "6": June
+  "7": July
+  "8": August
+  "9": September
+  "10": October
+  "11": November
+  "12": December
+
+toc:
+  title: Table of Contents
+
+summary:
+  title: Executive Summary
+  subtitle: "Cumulative performance — {period}"
+  trend_title: Monthly Revenue & Profit Trend
+  channel_title: Sales Channel Share
+  share: Share
+
+products:
+  title: Product Performance
+  chart_title: Cumulative Revenue by Product
+  table_title: Product Details
+  units: Units Sold
+  yoy: YoY
+  margin: Margin
+  est_profit: Est. Profit
+  footnote: "Est. Profit = Revenue × Margin. Service revenue includes installation and relocation fees."
+
+showcase:
+  title: Featured Products
+  badge: Badge
+  disclaimer: Product images are illustrative placeholders.
+
+region:
+  title: "{name} Performance"
+  subtitle: "Manager: {manager} · {stores} stores"
+  attainment: Target Attainment
+  customers: Customers
+  quarterly_chart: Quarterly Performance vs. Target
+  actual: Actual
+  target: Target
+  top_products: Top Products
+
+target_alert:
+  title: "{name} Below Target"
+  body: "{gap} short of target."
+
+components:
+  kpi_cards:
+    label: KPI Cards
+  highlights_callout:
+    label: Key Highlights
+  trend_chart:
+    label: Monthly Revenue & Profit Trend
+  share_donut:
+    label: Sales Channel Share
+  target_alert:
+    label: Target Shortfall Alert
+
+appendix:
+  title: Appendix
+  data_basis: Data Basis
+  source: Data Source
+  fx: Currency & Basis
+  contact: Contact
+  monthly_raw: Monthly Raw Data
+  month: Month
+  cost: Cost
+
+data_labels:
+  companies:
+    한빛상사: Hanbit Corp.
+  divisions:
+    리빙가전사업부: Living Appliances Division
+  periods:
+    2026년 11월 결산: November 2026 Closing
+  kpis:
+    누적 매출: Cumulative Revenue
+    영업이익: Operating Profit
+    영업이익률: Operating Margin
+    판관비: SG&A Expenses
+    전년 대비: YoY
+  months:
+    1월: Jan
+    2월: Feb
+    3월: Mar
+    4월: Apr
+    5월: May
+    6월: Jun
+    7월: Jul
+    8월: Aug
+    9월: Sep
+    10월: Oct
+    11월: Nov
+  channels:
+    온라인몰: Online Mall
+    직영점: Direct Stores
+    대형마트: Hypermarkets
+    B2B: B2B
+    기타: Other
+  highlights:
+    "**필터 정기구독** 매출이 전년 대비 35.6% 늘어 서비스 매출 비중이 21%까지 올라왔습니다.": "**Filter Subscription** revenue grew 35.6% YoY, lifting the service revenue share to 21%."
+    "수도권은 목표 대비 104%를 달성했고, 충청권은 신규 매장 오픈 지연으로 95%에 그쳤습니다.": "Seoul Metro achieved 104% of target, while Chungcheong reached 95% due to delayed store openings."
+    "가습기 H1은 재고 소진 후 단종을 검토 중입니다.": "Humidifier H1 is under review for discontinuation once remaining inventory sells through."
+  products:
+    스마트 정수기 S2: Smart Water Purifier S2
+    공기청정기 A9: Air Purifier A9
+    무선 청소기 V7: Cordless Vacuum V7
+    필터 정기구독: Filter Subscription
+    식기세척기 D3: Dishwasher D3
+    설치·이전 서비스: Installation & Relocation
+    가습기 H1: Humidifier H1
+    액세서리: Accessories
+  categories:
+    가전: Appliances
+    서비스: Service
+    기타: Other
+  regions:
+    수도권: Seoul Metro
+    충청권: Chungcheong
+    영남권: Yeongnam
+  managers:
+    김서연: Seoyeon Kim
+    박지훈: Jihun Park
+    이하은: Haeun Lee
+  featured_tags:
+    매출 1위: "#1 Revenue"
+    판매량 2위: "#2 Volume"
+    리뉴얼 예정: Renewal Planned
+  featured_descs:
+    "직수형 정수기. 렌탈 전환율 62%.": "Tankless direct-flow purifier. 62% rental conversion."
+    "겨울철 수요로 4분기 판매 집중.": "Strong Q4 sales driven by winter seasonal demand."
+    "2027년 1분기 후속 모델 출시.": "Next-generation model launching in Q1 2027."
+  notes:
+    "ERP 매출 마감 데이터 (2026-12-05 기준)": "ERP Sales Closing Data (as of 2026-12-05)"
+    "원화 기준, 부가세 제외": "KRW, excluding VAT"
+    "경영기획팀 reporting@hanbit.example": "Corporate Planning Team reporting@hanbit.example"
