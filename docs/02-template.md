@@ -39,14 +39,14 @@ report:
 
 ## formats
 
-이 리포트에서 만들 수 있는 출력 포맷입니다. 생략하면 `html`, `pdf`, `docx`, `pptx`를 모두 허용합니다.
+이 리포트에서 만들 수 있는 출력 포맷입니다. 생략하면 지원하는 6개 포맷(`html`, `pdf`, `docx`, `pptx`, `xlsx`, `hwpx`)을 모두 허용합니다.
 
 ```yaml
 formats: [pdf, docx]      # 이 리포트는 PDF·Word 로만 낸다
 ```
 
 - 목록에 없는 포맷을 요청하면 오류가 나고, **아무 파일도 만들지 않습니다** (`-f pdf,pptx` 중 하나라도 막히면 전부 중단).
-- `-f all`과 포맷을 생략한 `render()`는 여기 적힌 포맷 전부를 만듭니다.
+- `formats`를 지정한 경우 `-f all`과 포맷을 생략한 `render`는 모두 여기 적힌 포맷 전부를 만듭니다. `formats`를 생략한 경우에는 `-f all`은 6개 포맷 전부를 만들고, 포맷을 생략한 `render`는 `html`만 만듭니다.
 - 페이지·블록 단위로 "이 포맷에서만 출력"을 정하는 방법은 [03. 페이지](03-pages.md#포맷별-페이지블록)에 있습니다.
 
 ## page_setup
@@ -106,7 +106,7 @@ reportkit render report.yaml --lang en --strict
 
 번역 파일은 키와 문구를 연결한 매핑이며, 위 예시처럼 키를 중첩할 수 있습니다. `yes`나 `123`처럼 YAML이 문자열 외의 타입으로 읽는 문구는 따옴표로 감쌉니다. 리포트 제목, 머리글, 본문, 표의 열 이름 등 표현식을 지원하는 필드에서 `i18n`으로 참조합니다. 문구에 데이터가 필요하면 템플릿에서 `"{{ i18n.summary.title }} · {{ period.label }}"`처럼 조합합니다.
 
-`--lang`을 생략하면 `report.lang`을 사용합니다. `validate`는 등록한 번역 파일을 모두 읽어 경로와 값의 타입을 검사합니다. 선택한 언어에서 누락된 키는 `render --strict` 또는 `pages --strict`로 확인할 수 있습니다. 번역을 등록한 템플릿에서 데이터에 같은 이름의 키가 있으면 `data.i18n`으로 참조할 수 있습니다.
+`--lang`을 생략하면 `report.lang`을 사용합니다. `validate`는 등록한 번역 파일을 모두 읽어 경로와 값의 타입을 검사합니다. 선택한 언어에서 누락된 키는 `validate --strict`, `render --strict`, `pages --strict`로 확인할 수 있습니다. 데이터 JSON에도 `i18n`이라는 최상위 키가 있다면 `data.i18n`으로 참조할 수 있습니다.
 
 ## header / footer / background
 

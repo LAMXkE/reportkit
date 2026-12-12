@@ -270,7 +270,7 @@ background: false                       # 이 페이지는 배경 없음
 
 - 투명도와 잘라내기는 이미지 자체에 미리 적용하므로 모든 포맷에서 같은 결과가 나옵니다.
 - 배경은 용지(슬라이드) 전체 크기 기준입니다. PPTX는 슬라이드 비율이 다르므로 `cover`가 다르게 잘릴 수 있습니다. 비율에 민감한 배경은 `fit: contain`을 쓰거나 `slide: paper`를 쓰세요.
-- `fit: cover`로 잘라낼 때 이미지가 너무 크면 출력 해상도(200dpi)에 맞춰 줄입니다. 원본은 위 권장 크기로 준비하면 파일이 가볍습니다.
+- `fit: cover`로 잘라낼 때 이미지가 너무 크면 출력 해상도(200dpi)에 맞춰 줄입니다. 원본은 아래 권장 크기로 준비하면 파일이 가볍습니다.
 - DOCX에서는 페이지마다 Word 구역(section)을 나누고, 배경 이미지를 머리글 안의 '텍스트 뒤' 그림으로 넣습니다. Word에서 페이지 배경 이미지를 넣는 표준 방식이라, Word에서 머리글을 열면 이미지를 옮기거나 바꿀 수 있습니다.
 
 ## 이미지 자산 만들기
@@ -299,6 +299,8 @@ background: false                       # 이 페이지는 배경 없음
 | PDF 모양 | `reportkit/renderers/pdf_reportlab.py` (`_styles`, `_block_*`) |
 | Word 모양 | `reportkit/renderers/docx.py` |
 | PPT 모양·배치 | `reportkit/renderers/pptx.py` (`_measure`, `_place`, `_block_*`) |
+| Excel 모양 | `reportkit/renderers/xlsx.py` |
+| 한글 모양 | `reportkit/renderers/hwpx.py` |
 | 차트 모양 (HTML/PDF/DOCX/HWPX) | `reportkit/charts.py` |
 
 색·크기는 테마에서 오므로 위 파일들에는 색 값을 직접 적지 않는 것이 원칙입니다.

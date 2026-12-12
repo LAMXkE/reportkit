@@ -85,11 +85,11 @@ my-report/
 
 1. `data.json`의 `items`에 항목을 하나 추가하고 다시 실행 → 요약 표·차트에 반영되고, 항목 상세 페이지가 하나 늘어납니다.
 2. `report.yaml`의 `theme: default`를 `theme: { extends: default, colors: { primary: "#B91C1C" } }`로 바꿔 보세요.
-3. 특정 페이지 빼기: `reportkit render ... --off items`
+3. 특정 페이지 빼기: `reportkit render my-report/report.yaml -d my-report/data.json -f all -o my-report/out --off items`
 
 ## 에디터 설정 (자동완성 · 오류 표시)
 
-VS Code에 **YAML** 확장(Red Hat)을 설치하면, `reportkit init`이 만든 파일 첫 줄의 주석을 읽어 키 자동완성과 오타 표시를 해 줍니다.
+VS Code에 **YAML** 확장(Red Hat)을 설치하면, `reportkit init`이 만든 `report.yaml` 첫 줄의 주석을 읽어 키 자동완성과 오타 표시를 해 줍니다.
 
 ```yaml
 # yaml-language-server: $schema=schemas/report.schema.json

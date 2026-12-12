@@ -159,7 +159,7 @@ pages:
   data: series
   x: month
   series: [{ field: value, label: "{{ label }}" }]
-  value_format: compact_ko
+  value_format: "{{ unit }}"
 ```
 
 ```yaml

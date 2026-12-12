@@ -98,7 +98,7 @@ class XlsxRenderer(Renderer):
 
 ## 숫자 포맷 추가하기
 
-`formatting.py`의 `format_value`에 분기를 추가하고 `NUMERIC_KINDS`에 등록합니다. PPTX 차트에서 쓰이려면 `excel_number_format` / `chart_scale`에도 추가합니다.
+`formatting.py`의 `format_value`에 분기를 추가하고 `NUMERIC_KINDS`에 등록합니다. PPTX·XLSX 차트에서 쓰이려면 `excel_number_format` / `chart_scale`에도 추가합니다.
 
 XLSX는 `RCell`에 담긴 원본 값과 서식으로 셀 타입을 정합니다. 새 서식을 셀에 적용하려면 `renderers/xlsx.py`의 `_typed_cell`과 `_number_format`을 확인합니다.
 
@@ -113,7 +113,7 @@ self.env.filters.update(fmt=format_value, sum_by=_sum_by, pluck=_pluck, avg_by=_
 ## 개발 명령
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 pytest -q                        # 전체 테스트
 ruff check reportkit tests       # 린트
 ruff format reportkit tests      # 포맷

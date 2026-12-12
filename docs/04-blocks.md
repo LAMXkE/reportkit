@@ -16,15 +16,6 @@
 | [`divider`](#divider) | 구분선 |
 | [`flex`](#flex) | 자식 블록을 가로·세로로 배치하는 컨테이너 (CSS flex) |
 
-## link
-
-```yaml
-- { type: link, text: 상세 결과로 이동, target: "#details" }
-- { type: link, text: 원본 자료 열기, target: "https://example.com/report" }
-```
-
-`#` 뒤에 페이지 ID를 쓰면 해당 페이지로 이동합니다. 반복 페이지의 원본 ID는 첫 번째 출력으로 이동합니다. 조건이나 프로필 때문에 대상이 빠지면 링크 자리에 문구를 표시하고 경고합니다.
-
 ## 공통 옵션
 
 모든 블록에 쓸 수 있습니다.
@@ -129,6 +120,19 @@ blocks:
     {% endfor %}
 ```
 
+## link
+
+보고서 안의 다른 페이지나 외부 웹 주소로 이동하는 링크입니다.
+
+```yaml
+- { type: link, text: 상세 결과로 이동, target: "#details" }
+- { type: link, text: 원본 자료 열기, target: "https://example.com/report" }
+```
+
+- `#` 뒤에 페이지 ID를 쓰면 해당 페이지로 이동합니다.
+- 반복 페이지의 원본 ID(예: `#region`)를 지정하면 첫 번째 반복 페이지로 이동합니다.
+- 조건이나 프로필 때문에 대상 페이지가 출력에서 빠지면 링크 없이 문구만 표시하고 경고를 남깁니다.
+
 ## metrics
 
 KPI 카드입니다. 항목을 YAML에 직접 적거나, 데이터 리스트를 통째로 넣을 수 있습니다.
@@ -227,10 +231,8 @@ KPI 카드입니다. 항목을 YAML에 직접 적거나, 데이터 리스트를 
   show_values: false           # 값 라벨 표시
   legend: null                 # null: 시리즈 2개 이상이거나 pie/donut 이면 자동 표시
   height: 3.0                  # 인치
-  transparent_background: true # 차트 뒤의 페이지 배경이 비치도록 표시
+  transparent_background: true # 차트 뒤의 페이지 배경이 비치도록 표시 (기본 false)
 ```
-
-기본값은 `false`입니다. 편집기에서 차트를 선택하고 **차트 배경 투명**을 켜면 HTML 미리보기에 반영됩니다. PPTX와 XLSX에서도 데이터 편집이 가능한 차트로 저장됩니다.
 
 | chart | 설명 |
 |---|---|
@@ -245,8 +247,9 @@ KPI 카드입니다. 항목을 YAML에 직접 적거나, 데이터 리스트를 
 - 색은 테마의 `palette` 순서대로 쓰이고, `series[].color`로 직접 지정할 수 있습니다.
 - 막대·영역 차트의 값 축은 0부터 시작합니다.
 - 값이 `null`이면 선·영역 차트에서는 그 점을 비우고(선이 끊김), 막대 차트에서는 0으로 그립니다.
+- `transparent_background`의 기본값은 `false`입니다. `true`로 두면 차트 뒤의 페이지 배경이 비쳐 보이며, 편집기에서는 차트 속성의 **차트 배경 투명**으로 켜고 끌 수 있습니다.
 - PPTX에서는 **PowerPoint 네이티브 차트**로 들어가서, PowerPoint에서 "데이터 편집"이 됩니다. PPTX에서는 `height`가 최소 크기이고, 남는 공간이 있으면 차트가 늘어납니다.
-- XLSX는 **Excel 네이티브 차트**를 만들며, 데이터 워크시트에서 값을 편집할 수 있습니다. HWPX에는 차트를 PNG로 넣습니다.
+- XLSX는 **Excel 네이티브 차트**를 만들며, `Chart Data` 워크시트에서 값을 편집할 수 있습니다. HWPX에는 차트를 PNG로 넣습니다.
 - 집계(합계, 월별 묶음)는 데이터를 만드는 쪽에서 하는 것을 권장합니다. 차트는 받은 값을 그대로 그립니다.
 
 ## image
@@ -339,7 +342,8 @@ KPI 카드입니다. 항목을 YAML에 직접 적거나, 데이터 리스트를 
 | 포맷 | 구현 |
 |---|---|
 | HTML | CSS flex |
-| PDF / DOCX | 계산한 폭의 테두리 없는 표 (남는 공간은 빈 칸) |
+| PDF / DOCX / HWPX | 계산한 폭의 테두리 없는 표 (남는 공간은 빈 칸) |
 | PPTX | 계산한 좌표에 직접 배치 |
+| XLSX | 자식 블록을 위에서 아래로 펼쳐서 배치 |
 
-PDF·DOCX·PPTX는 같은 계산 함수(`layout.distribute`)를 쓰므로 폭이 같게 나옵니다. 예시는 `examples/block_catalog`의 "flex" 페이지에 있습니다.
+PDF·DOCX·PPTX·HWPX는 같은 계산 함수(`layout.distribute`)를 쓰므로 폭이 같게 나옵니다. 예시는 `examples/block_catalog`의 "flex" 페이지에 있습니다.

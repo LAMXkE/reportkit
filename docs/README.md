@@ -20,7 +20,7 @@ YAML로 리포트를 설계하고 JSON 데이터를 넣어 **HTML · PDF · DOCX
 ## 30초 요약
 
 ```bash
-pip install -e .
+python -m pip install -e .
 reportkit init my-report                     # 시작 템플릿 만들기
 reportkit render my-report/report.yaml -d my-report/data.json -f all -o my-report/out
 ```
@@ -54,4 +54,5 @@ pages:
 |---|---|
 | `examples/monthly_sales` | 실제 리포트 형태: 표지, 목차, KPI, 차트, 반복 페이지, 머리글 배경 이미지, 워터마크, 이미지 갤러리 |
 | `examples/block_catalog` | 모든 블록 종류와 옵션을 한 페이지씩 정리한 카탈로그 |
+| `examples/server` | FastAPI 웹 서버 연동 예시 |
 | `reportkit init`으로 만드는 시작 템플릿 | 가장 작은 실행 가능한 구성 |
