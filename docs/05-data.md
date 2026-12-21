@@ -156,3 +156,12 @@ text: "{{ note if note is defined else '' }}"
 ```
 
 개발과 CI에서는 `--strict`, 운영에서는 기본 모드를 권장합니다.
+
+## 에이전트가 입력 구조 확인하기
+
+`reportkit inspect report.yaml -d data.json --json`으로 두 목록을 비교합니다.
+
+- `references`는 반복 변수와 `with` 지역 변수를 제외한 외부 변수 후보입니다. 조건과 기본값, `data` 자체도 포함될 수 있으므로 필수 키 목록으로 간주하지 마세요.
+- `data_fields`는 값을 노출하지 않고 경로마다 자료형별 출현 횟수를 집계합니다. 예를 들어 `data["orders"][]`의 객체가 5개인데 `data["orders"][]["amount"]`가 숫자 3개와 null 1개라면 한 행에는 키가 없습니다. `[]`는 모든 원소를 뜻하며 실제 표현식에는 인덱스나 반복 변수를 사용합니다. 응답의 `template`에는 YAML 원문 값이 들어갑니다.
+
+JSON 파일은 UTF-8(BOM 허용) 객체로 작성합니다. 중복 키와 NaN·Infinity는 오류입니다. `region.items`는 같은 이름의 JSON 키를 우선합니다. 키가 없을 때 사전 메서드와 혼동하기 쉬운 이름은 `region["items"]`로 적고, 공백이나 점이 들어간 키도 대괄호를 사용하세요.

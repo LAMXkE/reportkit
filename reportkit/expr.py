@@ -33,8 +33,21 @@ def _values(rows: Any, field: str, strict: bool):
         yield (row or {}).get(field)
 
 
+class _Environment(SandboxedEnvironment):
+    def getitem(self, obj, argument):
+        if isinstance(obj, dict) and isinstance(argument, str) and argument not in obj:
+            return self.undefined(obj=obj, name=argument)
+        return super().getitem(obj, argument)
+
+    def getattr(self, obj, attribute):
+        # JSON object keys take precedence over dict methods such as items.
+        if isinstance(obj, dict) and attribute in obj:
+            return obj[attribute]
+        return super().getattr(obj, attribute)
+
+
 def _make_env(*, strict: bool = False) -> SandboxedEnvironment:
-    env = SandboxedEnvironment(
+    env = _Environment(
         undefined=StrictUndefined if strict else ChainableUndefined,
         autoescape=False,
     )
@@ -67,7 +80,10 @@ def extract_template_vars(source: str, *, is_expr: bool = False) -> list[str]:
         ast = _PARSE_ENV.parse(template_src)
     except TemplateError:
         return []
-    undeclared = meta.find_undeclared_variables(ast)
+    try:
+        undeclared = meta.find_undeclared_variables(ast)
+    except TemplateError:
+        return []
     if not undeclared:
         return []
     ordered: list[str] = []
@@ -85,6 +101,7 @@ def extract_spec_vars(
     *,
     reserved: Collection[str] = ("loop", "item", "page", "pages", "i18n", "report", "data", "format", "fmt"),
     skip_flex_items: bool = False,
+    include_sources: bool = False,
 ) -> list[str]:
     """블록/페이지 스펙(dict/list)에서 참조하는 외부 변수 이름을 등장 순서대로 추출한다."""
     reserved_set = frozenset(reserved)
@@ -106,11 +123,22 @@ def extract_spec_vars(
                 as_name = node["repeat"].get("as") or "item"
                 if isinstance(as_name, str):
                     local.add(as_name)
+            bindings = node.get("with")
+            if isinstance(bindings, dict):
+                for key, value in bindings.items():
+                    walk(value, bound=frozenset(local))
+                    local.add(key)
             for k, v in node.items():
+                if k == "with":
+                    continue
                 if skip_flex_items and k == "items" and node.get("type") == "flex":
                     continue
-                if k == "when":
-                    walk(v, expr_key=True, bound=bound)
+                source = (k == "data" and node.get("type") in ("table", "chart")) or (
+                    k == "items" and node.get("type") in ("metrics", "kv")
+                )
+                if k == "when" or (include_sources and source):
+                    if isinstance(v, str) or k != "data":
+                        walk(v, expr_key=True, bound=frozenset(local))
                 elif k == "repeat" and isinstance(v, dict):
                     for rk, rv in v.items():
                         walk(rv, expr_key=(rk == "over"), bound=bound)

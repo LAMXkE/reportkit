@@ -9,13 +9,13 @@ report.render(data, formats=["pdf", "pptx"], out_dir="out",
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .inputs import parse_data
 from .ir import Document
 from .loader import TemplateError, TranslationCatalog, load_template, load_translations
 from .renderers import FORMATS, get_renderer
@@ -67,7 +67,7 @@ class Report:
         if lang not in available:
             raise ResolveError(f"없는 언어: {lang!r} (있는 언어: {', '.join(available)})")
         if isinstance(data, (str, Path)):
-            data = json.loads(Path(data).read_text(encoding="utf-8"))
+            data = parse_data(Path(data).read_bytes())
         return Resolver(
             self.template, self.base_dir, self.theme, strict, editor_preview=editor_preview,
         ).resolve(
@@ -118,7 +118,7 @@ class Report:
         for fmt in formats:  # 하나라도 허용되지 않으면 아무것도 만들지 않는다
             self.check_format(fmt)
         if isinstance(data, (str, Path)):
-            data = json.loads(Path(data).read_text(encoding="utf-8"))
+            data = parse_data(Path(data).read_bytes())
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         results: dict[str, Path] = {}

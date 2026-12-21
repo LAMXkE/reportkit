@@ -16,6 +16,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from .inputs import parse_data
 from . import FORMATS, Report, ResolveError, TemplateError
 
 
@@ -35,12 +36,8 @@ def _load_data(path: str | None) -> dict:
     if not path:
         return {}
     if path == "-":
-        data = json.load(sys.stdin)
-    else:
-        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-    if not isinstance(data, dict):
-        raise ValueError("데이터 최상위 값은 JSON 객체여야 합니다.")
-    return data
+        return parse_data(sys.stdin.read())
+    return parse_data(Path(path).read_bytes())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -88,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
 
     inspect = sub.add_parser("inspect", help="Show the expanded design and source hashes")
     inspect.add_argument("template")
+    inspect.add_argument("-d", "--data", help="JSON 입력 구조 조회")
     patch = sub.add_parser("patch", help="Check a replacement YAML file before saving")
     common(patch, theme=False)
     patch.set_defaults(strict=True)
@@ -196,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "inspect":
             from .design import design
 
-            emit(ok=True, **design(args, {}, {}))
+            emit(ok=True, **design(args, _load_data(args.data), {}))
             return 0
         data = _load_data(args.data)
         kw = {

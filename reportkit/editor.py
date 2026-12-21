@@ -22,6 +22,7 @@ from pydantic import TypeAdapter
 
 from . import FORMATS, Report
 from .editor_includes import Include, Origin, expand_list, include_name, retain_includes
+from .inputs import parse_data
 from .expr import Evaluator, ExpressionError, extract_spec_vars
 from .ir import Document
 from .layout import parse_size
@@ -350,8 +351,8 @@ class Editor:
         if not self.data_path or not self.data_path.is_file():
             return {}
         try:
-            data = json.loads(self.data_path.read_text(encoding="utf-8-sig"))
-        except (OSError, UnicodeError, json.JSONDecodeError):
+            data = parse_data(self.data_path.read_bytes())
+        except (OSError, ValueError):
             return {}
         return data if isinstance(data, dict) else {}
 
@@ -538,7 +539,7 @@ class Editor:
         creating = self.creating or request.get("new") is True
         theme = load_theme("default", self.path.parent) if creating and not self.creating else self.theme
         report = Report(template, self.path.parent, theme)
-        data = json.loads(self.data_path.read_text(encoding="utf-8-sig")) if self.data_path else {}
+        data = parse_data(self.data_path.read_bytes()) if self.data_path else {}
         if not isinstance(data, dict):
             raise TypeError("데이터 JSON의 최상위 값은 객체여야 합니다.")
         if creating or "structure" in request:

@@ -7,6 +7,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from . import Report
+from .expr import extract_spec_vars
+from .inputs import describe_data
 from .loader import _yaml_sources, expand_template_source, read_yaml, validate_template
 from .theme import load_theme
 
@@ -68,9 +70,14 @@ def design(args, data, options):
         if path.is_relative_to(root.parent) and path.suffix.lower() in {".yaml", ".yml"}
     }
     if args.cmd == "inspect":
+        template = report.template.model_dump(mode="json", by_alias=True, exclude_unset=True)
         return dict(
             outline=outline,
-            template=report.template.model_dump(mode="json", by_alias=True, exclude_unset=True),
+            template=template,
+            references=extract_spec_vars(
+                template, include_sources=True, reserved=("loop", "i18n", "report", "format", "fmt")
+            ),
+            data_fields=describe_data(data) if args.data else None,
             formats=report.allowed_formats,
             files={k: digest(sources[v]) for k, v in editable.items()},
         )
