@@ -60,3 +60,35 @@ def test_schema_nested_includes_and_items():
             Page.model_validate(page)
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(page, schema)
+
+
+def test_source_edits(tmp_path, capsys):
+    root = tmp_path / "report.yaml"
+    root.write_bytes(b'report: {title: Demo}\r\npages:\r\n- id: p\r\n  title: Before # keep\r\n')
+    data = tmp_path / "data.json"
+    data.write_bytes(b'{"a/b": [10, 20]}')
+    changes = tmp_path / "changes.json"
+    assert main(["inspect", str(root), "-d", str(data)]) == 0
+    files = json.loads(capsys.readouterr().out)["files"]
+    for target, pointer, value in [(root, "/pages/@p/title", "yes"), (data, "/a~1b/1", 30)]:
+        changes.write_text(json.dumps({pointer: value}))
+        args = ["patch", str(root), "-d", str(data), "--target", target.name,
+                "--sha256", files[target.name], "--set-file", str(changes)]
+        before = target.read_bytes()
+        assert main(args) == 0 and target.read_bytes() == before
+        assert main([*args, "--write"]) == 0
+    assert b'title: "yes" # keep\r\n' in root.read_bytes()
+    assert data.read_bytes() == b'{"a/b": [10, 30]}'
+
+
+def test_ambiguous_edits():
+    from reportkit.changes import replace_values
+
+    for source, changes in [
+        (b"[{id: a}, {id: a}]", {"/@a/id": "z"}),
+        (b"[{id: a}]", {"/@a/id": "z", "/0/id": "x"}),
+        (b"a: &v 1\nb: *v", {"/a": 2}),
+        (b"a: 1", {"/b": 2}),
+    ]:
+        with pytest.raises(ValueError):
+            replace_values(source, changes)

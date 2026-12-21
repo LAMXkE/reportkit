@@ -8,7 +8,7 @@ from tempfile import NamedTemporaryFile
 
 from . import Report
 from .expr import extract_spec_vars
-from .inputs import describe_data
+from .inputs import describe_data, parse_data
 from .loader import _yaml_sources, expand_template_source, read_yaml, validate_template
 from .theme import load_theme
 
@@ -69,6 +69,16 @@ def design(args, data, options):
         for path in sources
         if path.is_relative_to(root.parent) and path.suffix.lower() in {".yaml", ".yml"}
     }
+    data_path = Path(args.data).resolve() if args.data and args.data != "-" else None
+    if (
+        data_path
+        and data_path.is_relative_to(root.parent)
+        and data_path.suffix.lower() == ".json"
+        and data_path not in sources
+    ):
+        sources[data_path] = data_path.read_bytes()
+        data = parse_data(sources[data_path])
+        editable[data_path.relative_to(root.parent).as_posix()] = data_path
     if args.cmd == "inspect":
         template = report.template.model_dump(mode="json", by_alias=True, exclude_unset=True)
         return dict(
@@ -84,13 +94,22 @@ def design(args, data, options):
 
     target = editable.get(Path(args.target).as_posix())
     if target is None:
-        raise ValueError("Choose a YAML file listed by inspect")
+        raise ValueError("Choose a file listed by inspect")
     before = sources[target]
     if digest(before) != args.sha256:
         raise ValueError("Source changed. Run inspect again.")
-    after = Path(args.candidate).read_bytes()
-    candidate = {target: after}
-    report, outline = snapshot(root, candidate)
+    if args.set_file:
+        from .changes import replace_values
+
+        after = replace_values(before, parse_data(Path(args.set_file).read_bytes()))
+    else:
+        after = Path(args.candidate).read_bytes()
+    candidate = {}
+    if target == data_path:
+        data = parse_data(after)
+    else:
+        candidate[target] = after
+        report, outline = snapshot(root, candidate)
     checks = []
     for fmt in report.allowed_formats:
         try:
@@ -103,7 +122,7 @@ def design(args, data, options):
             before.decode().splitlines(True),
             after.decode().splitlines(True),
             fromfile=args.target,
-            tofile=args.candidate,
+            tofile=args.candidate or args.target,
         )
     )
     if args.write and before != after:

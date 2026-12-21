@@ -184,10 +184,27 @@ reportkit render report.yaml -d data.json --strict -f all -o out --json
 
 - `init --json`은 템플릿과 데이터 경로를, `schema --json`은 생성된 스키마 경로 목록을 반환합니다.
 - `inspect`의 `template`은 include를 펼친 설계입니다. `outline`에서 페이지와 중첩 블록의 기본 파일을 찾고 호출부의 덮어쓰기도 확인하세요. 공유 파일을 바꾸면 여러 페이지가 바뀔 수 있습니다. 주석과 include를 보존하려면 실제 원본을 복사해 필요한 부분만 편집하세요.
-- `patch`는 정상 로드되는 프로젝트의 `files`에 나온 내부 YAML 한 개를 대상으로 합니다. 후보는 전체 파일이며 상대 경로는 원본 위치 기준입니다. 원본 SHA-256이 달라졌으면 다시 조회하고 수정안을 갱신하세요. `--write`가 있어야 검증 후 파일을 교체합니다.
+- `patch`는 정상 로드되는 프로젝트의 `files`에 나온 내부 YAML 또는 `-d`로 지정한 프로젝트 내부 JSON 한 개를 대상으로 합니다. 후보는 전체 파일이며 상대 경로는 원본 위치 기준입니다. 원본 SHA-256이 달라졌으면 다시 조회하고 수정안을 갱신하세요. `--write`가 있어야 검증 후 파일을 교체합니다.
 - 후보의 허용 형식 전체에 엄격 검사를 실행합니다. 표의 명시적 열·정렬 키, 차트 축·계열, `sum_by`와 `pluck`에서 필드 누락을 검사하며 명시적인 null은 허용합니다. 중복 YAML 키와 반복으로 생긴 페이지 ID 충돌도 오류입니다.
 - 검사 범위는 선택한 데이터·언어·프로필에서 활성화된 내용입니다. 다른 조건은 `--lang`, `--profile`, `--on`이나 다른 데이터로 별도 검사하세요. 저장 후 실제 출력에서 글자 잘림과 페이지 나눔을 확인하세요.
 - 스키마 오류의 `error.issues`에는 경로와 사유가, JSON 구문 오류에는 `error.line`과 `error.column`이 포함될 수 있습니다. 설계와 diff에는 원문이 포함되므로 로그 공유에 유의하세요.
+
+### 원본의 특정 값만 변경하기
+
+`inspect report.yaml -d data.json --json`의 `files`에서 대상 경로와 해시를 가져옵니다. `patch`에 `--candidate` 대신 `--set-file changes.json`을 넘기면 지정한 단일 행 값만 바꾸고 나머지 주석과 줄바꿈을 유지합니다. 경로는 **선택한 원본 파일** 기준입니다. 포함된 페이지라면 그 파일을 대상으로 선택하세요.
+
+| 대상 | changes.json 예시 |
+|---|---|
+| report.yaml | `{"/pages/@cover/title":"분기 보고서","/page_setup/margin_mm":15}` |
+| pages/summary.yaml | `{"/blocks/1/chart":"line"}` |
+| data.json | `{"/items/0/amount":130000000}` |
+
+```powershell
+$view = reportkit inspect report.yaml -d data.json --json | ConvertFrom-Json
+reportkit patch report.yaml -d data.json --target data.json --sha256 $view.files.'data.json' --set-file changes.json --json
+```
+
+배열에서 `@이름`은 해당 `id`가 유일한 항목, 숫자는 0부터 세는 인덱스입니다. 키의 `/`는 `~1`, `~`는 `~0`으로 씁니다. 위 명령은 변경안만 보여줍니다. 검토 후 같은 명령에 `--write`를 추가하세요. 키 추가·삭제, 순서 변경, 여러 줄 문자열, YAML 앵커나 별칭이 있는 파일은 전체 후보 파일을 사용합니다. 실제 데이터로 저장한 diff에도 민감한 값이 포함될 수 있습니다.
 
 ### 실제 출력 페이지 확인
 
