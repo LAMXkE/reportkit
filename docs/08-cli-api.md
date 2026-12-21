@@ -139,6 +139,21 @@ reportkit render report.yaml -d data.json -f pdf --strict --json
 
 입력 오류가 나면 종료 코드 `2`와 함께 `ok: false`, `error.type`, `error.message`를 반환합니다.
 
+### 페이지별 분석
+
+저장소 루트에서 다음 명령을 실행하면 설계에 쓸 수 있는 도구와 샘플 요약 페이지의 배치를 확인할 수 있습니다.
+
+```bash
+reportkit tools --json
+reportkit analyze reportkit/starter/report.yaml -d reportkit/starter/data.json -f pdf --page summary --strict --json
+```
+
+1. `tools`의 `workflow`와 `commands`에서 명령과 인자를 찾습니다. `page_fields`와 `blocks`에서 페이지 속성과 블록 종류를 고르고, `schema`가 생성한 `page.schema.json`에서 필수 필드와 허용 값을 확인합니다.
+2. `analyze`에 대상 형식과 데이터를 지정합니다. `--page`를 생략하면 전체, 반복 원본 ID를 주면 해당 반복 묶음, 생성된 ID를 주면 해당 페이지를 조회합니다. `omitted`는 전체 설계에서 출력되지 않은 원본 ID 목록입니다.
+3. `pages[].rows`는 본문 블록을 너비로 묶은 논리적 행입니다. 샘플은 첫 행에 KPI 두 개, 다음 행에 너비가 각각 절반인 차트와 표가 있습니다. `source_index`는 펼친 원본 블록 목록에서 0부터 시작하는 위치입니다. flex 내부는 `children`을 확인합니다.
+4. 페이지와 블록의 `findings`에서 빈 본문·표·차트, 누락 값, 중복 범주 등을 검토합니다. 의도적인 공백도 표시할 수 있으며 발견 사항만으로 명령이 실패하지 않습니다. `--strict`로 잘못된 필드 참조를 별도로 검사하세요.
+5. [수정안](#에이전트로-설계하고-수정하기)을 적용한 후 같은 조건으로 다시 분석합니다. 실제 줄바꿈과 페이지 분할은 [출력 페이지](#실제-출력-페이지-확인)에서 확인합니다.
+
 ### 에이전트로 설계하고 수정하기
 
 외부 에이전트가 YAML을 작성하고 ReportKit CLI가 설계 정보와 검사 결과를 돌려줍니다. 아래 PowerShell 예시는 시작 템플릿의 막대 차트를 선 차트로 바꿉니다. 기존 프로젝트에서는 초기화를 생략하세요.

@@ -78,6 +78,14 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("validate", help="템플릿 검증만")
     common(v)
     v.add_argument("-f", "--format", help="출력 전 검사할 포맷 (all은 허용 형식 전체)")
+    catalog = sub.add_parser("tools", help="페이지 설계·분석·검토 명령과 블록 목록")
+    catalog.add_argument("--json", action="store_true")
+    analyze = sub.add_parser("analyze", help="데이터를 적용한 페이지별 배치와 내용 분석")
+    common(analyze)
+    analyze.add_argument("-f", "--format", required=True, choices=FORMATS)
+    analyze.add_argument("--page", help="출력 페이지 ID 또는 반복 원본 ID")
+    analyze.add_argument("--json", action="store_true")
+
     inspect = sub.add_parser("inspect", help="Show the expanded design and source hashes")
     inspect.add_argument("template")
     patch = sub.add_parser("patch", help="Check a replacement YAML file before saving")
@@ -129,12 +137,30 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 2
-    machine = getattr(args, "json", False) or args.cmd in ("inspect", "patch")
+    machine = getattr(args, "json", False) or args.cmd in ("inspect", "patch", "analyze", "tools")
 
     def emit(**fields):
         print(json.dumps({"command": args.cmd, **fields}, ensure_ascii=True))
 
     try:
+        if args.cmd == "tools":
+            from .schema import Page
+
+            schema = Page.model_json_schema(by_alias=True)
+            blocks = schema["properties"]["blocks"]["items"]["discriminator"]["mapping"]
+            emit(
+                ok=True,
+                workflow={
+                    "design": ["init", "schema", "inspect", "edit"],
+                    "review": ["validate", "pages", "analyze"],
+                    "revise": ["patch", "render", "proof"],
+                },
+                commands={name: parser.format_usage().strip() for name, parser in sub.choices.items()},
+                blocks=list(blocks),
+                page_fields=list(schema["properties"]),
+                formats=FORMATS,
+            )
+            return 0
         if args.cmd == "init":
             target = Path(args.directory)
             result = _init(target, machine)
@@ -187,6 +213,12 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         rep = Report.load(args.template, theme=args.theme)
+        if args.cmd == "analyze":
+            from .analysis import analyze_pages
+
+            doc = rep.build(data, fmt=args.format, **kw)
+            emit(ok=True, format=args.format, **analyze_pages(doc, rep.page_ids(), args.page))
+            return 0
         if args.cmd == "validate":
             checks = []
             if args.data or args.strict or args.format or args.profile or args.lang or kw["pages"]:

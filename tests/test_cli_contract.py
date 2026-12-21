@@ -96,3 +96,36 @@ def test_invalid_sources(tmp_path, capsys):
     (tmp_path / "a.yaml").write_text("extends: a.yaml")
     assert main(["inspect", str(root), "--json"]) == 2
     assert "Circular" in json.loads(capsys.readouterr().out)["error"]["message"]
+
+
+def test_page_tools(capsys, tmp_path):
+    assert main(["tools", "--json"]) == 0
+    catalog = json.loads(capsys.readouterr().out)
+    assert len(catalog["blocks"]) == 11 and "proof" in catalog["commands"]
+    assert main(["analyze", TEMPLATE, "-d", DATA, "-f", "pdf", "--page", "items", "--strict"]) == 0
+    pages = json.loads(capsys.readouterr().out)["pages"]
+    assert len(pages) > 1 and all(p["source"] == "items" for p in pages)
+
+    root = tmp_path / "report.yaml"
+    root.write_text("""report: {title: Example}
+pages:
+- id: detail
+  blocks:
+  - type: flex
+    items:
+    - {type: table, data: [], columns: [{field: name}]}
+    - type: chart
+      chart: bar
+      data: [{name: A, value: null}, {name: A, value: 1}]
+      x: name
+      series: [{field: value}]
+- {id: slides, formats: [pptx]}
+""")
+    args = ["analyze", str(root), "-f", "pdf", "--json"]
+    assert main(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["omitted"] == ["slides"]
+    table, chart = result["pages"][0]["rows"][0][0]["children"]
+    assert "empty_table" in table["findings"]
+    assert chart["missing_values"] == 1 and "duplicate_categories" in chart["findings"]
+    assert main([*args, "--page", "unknown"]) == 2
