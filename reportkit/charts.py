@@ -455,6 +455,17 @@ def _fit_pie_layout(
     _align_title(fig, ax, title_obj, ch, theme, fonts, dpi)
     fig.canvas.draw()
 
+    # 최종 축 너비에 따라 제목이 한 줄 더 생길 수 있다. 도표와 범례의 실제 위치는 유지한다.
+    if title_obj is not None:
+        title_top = title_obj.get_window_extent(fig.canvas.get_renderer()).y1
+        needed = title_top / dpi + margin_in
+        if needed > height_in:
+            position = ax.get_position(original=True)
+            ratio = height_in / needed
+            fig.set_figheight(needed)
+            ax.set_position([position.x0, position.y0 * ratio, position.width, position.height * ratio])
+            fig.canvas.draw()
+
     # 도넛 중앙 합계 & 조각 퍼센트 글자 크기 조정
     p0, p1 = ax.transData.transform([(0, 0), (1, 0)])
     pie_r_px = abs(p1[0] - p0[0])

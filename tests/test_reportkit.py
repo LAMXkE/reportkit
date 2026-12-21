@@ -1434,3 +1434,24 @@ pages:
 
     pkg = validate_package(out["hwpx"])
     assert pkg.ok, pkg
+
+
+def test_pie_title_after_final_wrap(monkeypatch):
+    import reportkit.charts as charts
+    from reportkit.ir import RChart, RSeries
+
+    original = charts._align_title
+    calls = 0
+
+    def wrap(fig, ax, title, *args):
+        nonlocal calls
+        original(fig, ax, title, *args)
+        calls += 1
+        if calls > 1:
+            title.set_text("Title\nextra\nline\nwrap")
+
+    monkeypatch.setattr(charts, "_align_title", wrap)
+    chart = RChart(chart="pie", title="Title", categories=["A", "B"], height=2.6,
+                   series=[RSeries("x", [1, 2], "#336699")], point_colors=["#336699", "#99CCFF"],
+                   legend=True)
+    _assert_no_chart_clipping(chart, 1.7)
