@@ -42,3 +42,51 @@ def test_invalid_control_data(capsys, tmp_path):
 
 def test_single_format(tmp_path):
     assert Report.load(TEMPLATE).render(DATA, formats="html", out_dir=tmp_path)["html"].exists()
+
+
+def test_agent_roundtrip(tmp_path, capsys):
+    def run(*args, code=0):
+        assert main([*map(str, args), "--json"]) == code
+        result = json.loads(capsys.readouterr().out)
+        assert result["ok"] == (code == 0)
+        return result
+
+    folder = tmp_path / "new"
+    init = run("init", folder)
+    run("init", folder, code=2)
+    assert len(run("schema", "-o", folder / "schemas")["files"]) == 3
+    root = init["template"]
+    view = run("inspect", root)
+    name = "pages/summary.yaml"
+    assert view["outline"][1]["file"] == name
+    assert view["outline"][1]["children"][1]["type"] == "chart"
+    original = (folder / name).read_bytes()
+    candidate = tmp_path / "draft.yaml"
+    args = ["patch", root, "--target", name, "--sha256", view["files"][name],
+            "--candidate", candidate, "-d", init["data"], "--strict"]
+    candidate.write_bytes(original.replace(b"x: name", b"x: typo"))
+    assert "typo" in run(*args, "--write", code=2)["error"]["message"]
+    candidate.write_bytes(original.replace(b"chart: bar", b"chart: line"))
+    preview = run(*args)
+    assert not preview["written"] and len(preview["checks"]) == 6
+    assert "+    chart: line" in preview["diff"]
+    assert (folder / name).read_bytes() == original
+    assert run(*args, "--write")["written"]
+    assert (folder / name).read_bytes() == candidate.read_bytes()
+    assert "include:" in Path(root).read_text(encoding="utf8")
+    rendered = run("render", root, "-d", init["data"], "--strict", "-f", "all", "-o", folder / "out")
+    assert len(rendered["files"]) == 6
+    assert all(Path(file).stat().st_size for file in rendered["files"].values())
+    run(*args, "--write", code=2)
+    run(*args, "--target", "../draft.yaml", "--write", code=2)
+
+
+def test_invalid_sources(tmp_path, capsys):
+    root = tmp_path / "report.yaml"
+    root.write_text("report: {title: a, title: b}\npages: []")
+    assert main(["inspect", str(root), "--json"]) == 2
+    assert "Duplicate key" in json.loads(capsys.readouterr().out)["error"]["message"]
+    root.write_text("report: {title: a}\npages: []\ntheme: a.yaml")
+    (tmp_path / "a.yaml").write_text("extends: a.yaml")
+    assert main(["inspect", str(root), "--json"]) == 2
+    assert "Circular" in json.loads(capsys.readouterr().out)["error"]["message"]

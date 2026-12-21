@@ -16,6 +16,7 @@ include 경로는 그 include 를 적은 파일 기준 상대 경로다.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -35,9 +36,37 @@ type IncludeTrace = dict[int, tuple[dict, Path]]
 _TRANSLATION_CATALOG = TypeAdapter(TranslationCatalog)
 
 
+# Scope candidate files and the dependency snapshot to a single load.
+_yaml_sources: ContextVar[dict[Path, bytes] | None] = ContextVar("yaml_sources", default=None)
+
+
+class _UniqueLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key, _ in node.value:
+            if key.tag == "tag:yaml.org,2002:merge":
+                continue
+            name = self.construct_object(key)
+            if isinstance(name, (str, int, float, type(None))):
+                if name in seen:
+                    raise yaml.constructor.ConstructorError(
+                        None, None, f"Duplicate key: {name}", key.start_mark
+                    )
+                seen.add(name)
+        return super().construct_mapping(node, deep=deep)
+
+
 def read_yaml(path: Path) -> Any:
     try:
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
+        sources = _yaml_sources.get()
+        path = path.resolve()
+        if sources is None:
+            content = path.read_bytes()
+        else:
+            if path not in sources:
+                sources[path] = path.read_bytes()
+            content = sources[path]
+        return yaml.load(content.decode("utf-8"), Loader=_UniqueLoader)
     except FileNotFoundError as e:
         raise TemplateError(f"파일 없음: {path}") from e
     except yaml.YAMLError as e:

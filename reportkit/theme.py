@@ -11,8 +11,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import yaml
 from pydantic import BaseModel, ConfigDict
+
+from .loader import read_yaml
 
 BUILTIN_DIR = Path(__file__).parent / "themes"
 
@@ -93,13 +94,21 @@ def _deep_merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _load_raw(ref: str, base_dir: Path) -> dict[str, Any]:
+def _load_raw(ref: str, base_dir: Path, stack: tuple[Path, ...] = ()) -> dict[str, Any]:
+    if not isinstance(ref, str):
+        raise ValueError("theme.extends must be a string")
     candidates = [base_dir / ref, BUILTIN_DIR / f"{ref}.yaml", BUILTIN_DIR / ref]
     for p in candidates:
         if p.is_file():
-            raw = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            if p.resolve() in stack:
+                raise ValueError(f"Circular theme.extends: {p}")
+            raw = read_yaml(p)
+            if raw is None:
+                raw = {}
+            if not isinstance(raw, dict):
+                raise ValueError(f"Expected theme mapping: {p}")
             if "extends" in raw:
-                parent = _load_raw(raw.pop("extends"), p.parent)
+                parent = _load_raw(raw.pop("extends"), p.parent, (*stack, p.resolve()))
                 raw = _deep_merge(parent, raw)
             return raw
     raise FileNotFoundError(f"테마를 찾을 수 없음: {ref}")

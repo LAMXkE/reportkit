@@ -35,22 +35,27 @@ def _load_data(path: str | None) -> dict:
     if not path:
         return {}
     if path == "-":
-        return json.load(sys.stdin)
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.load(sys.stdin)
+    else:
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict):
+        raise ValueError("데이터 최상위 값은 JSON 객체여야 합니다.")
+    return data
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="reportkit", description="YAML 템플릿 + JSON 데이터 리포트 생성기")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    def common(p: argparse.ArgumentParser) -> None:
+    def common(p: argparse.ArgumentParser, *, theme=True) -> None:
         p.add_argument("template", help="리포트 템플릿 YAML")
         p.add_argument("-d", "--data", help="데이터 JSON 파일 ('-' 이면 표준입력)")
         p.add_argument("--lang", help="번역 언어 코드 (기본 report.lang)")
         p.add_argument("--profile", help="템플릿에 정의된 페이지 프로필")
         p.add_argument("--on", action="append", metavar="PAGE_ID", help="페이지 강제 출력 (여러 번 가능)")
         p.add_argument("--off", action="append", metavar="PAGE_ID", help="페이지 제외 (여러 번 가능)")
-        p.add_argument("--theme", help="테마 이름 또는 YAML 경로 (템플릿 설정 무시)")
+        if theme:
+            p.add_argument("--theme", help="테마 이름 또는 YAML 경로 (템플릿 설정 무시)")
         p.add_argument("--strict", action="store_true", help="없는 데이터나 번역 키를 참조하면 오류")
 
     r = sub.add_parser("render", help="리포트 생성")
@@ -73,13 +78,24 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("validate", help="템플릿 검증만")
     common(v)
     v.add_argument("-f", "--format", help="출력 전 검사할 포맷 (all은 허용 형식 전체)")
-    for command in (v, pg, r):
+    inspect = sub.add_parser("inspect", help="Show the expanded design and source hashes")
+    inspect.add_argument("template")
+    patch = sub.add_parser("patch", help="Check a replacement YAML file before saving")
+    common(patch, theme=False)
+    patch.set_defaults(strict=True)
+    patch.add_argument("--target", required=True, help="Relative file from inspect")
+    patch.add_argument("--sha256", required=True, help="Original file hash from inspect")
+    patch.add_argument("--candidate", required=True, help="Complete replacement file")
+    patch.add_argument("--write", action="store_true", help="Save after successful checks")
+    for command in (v, pg, r, inspect, patch):
         command.add_argument("--json", action="store_true", help="자동화용 JSON 결과 출력")
 
     ini = sub.add_parser("init", help="새 리포트 폴더 만들기 (시작 템플릿 + 샘플 데이터 + 스키마)")
     ini.add_argument("directory")
+    ini.add_argument("--json", action="store_true")
 
     sc = sub.add_parser("schema", help="에디터 자동완성용 JSON Schema 파일 생성")
+    sc.add_argument("--json", action="store_true")
     sc.add_argument("-o", "--out", default="schemas", help="출력 폴더 (기본 schemas)")
 
     ed = sub.add_parser("edit", help="브라우저에서 템플릿을 편집하고 미리 보기")
@@ -107,18 +123,26 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 2
-    machine = getattr(args, "json", False)
+    machine = getattr(args, "json", False) or args.cmd in ("inspect", "patch")
 
     def emit(**fields):
         print(json.dumps({"command": args.cmd, **fields}, ensure_ascii=True))
 
     try:
         if args.cmd == "init":
-            return _init(Path(args.directory))
+            target = Path(args.directory)
+            result = _init(target, machine)
+            if machine:
+                emit(ok=True, template=str(target / "report.yaml"), data=str(target / "data.json"))
+            return result
         if args.cmd == "schema":
             from .schema_export import write_schemas
 
-            for p in write_schemas(args.out):
+            paths = list(write_schemas(args.out))
+            if machine:
+                emit(ok=True, files=list(map(str, paths)))
+                return 0
+            for p in paths:
                 print(f"schema -> {p}")
             return 0
         if args.cmd == "edit":
@@ -127,7 +151,11 @@ def main(argv: list[str] | None = None) -> int:
             serve_editor(args.template, args.data, port=args.port, open_browser=not args.no_browser)
             return 0
 
-        rep = Report.load(args.template, theme=args.theme)
+        if args.cmd == "inspect":
+            from .design import design
+
+            emit(ok=True, **design(args, {}, {}))
+            return 0
         data = _load_data(args.data)
         kw = {
             "lang": args.lang,
@@ -136,6 +164,13 @@ def main(argv: list[str] | None = None) -> int:
             "strict": args.strict,
         }
 
+        if args.cmd == "patch":
+            from .design import design
+
+            emit(ok=True, **design(args, data, kw))
+            return 0
+
+        rep = Report.load(args.template, theme=args.theme)
         if args.cmd == "validate":
             checks = []
             if args.data or args.strict or args.format or args.profile or args.lang or kw["pages"]:
@@ -198,23 +233,32 @@ def main(argv: list[str] | None = None) -> int:
         for w in rep.last_warnings or []:
             print(f"경고: {w}", file=sys.stderr)
         return 0
-    except (TemplateError, ResolveError, OSError, ValueError) as e:
+    except (TemplateError, ResolveError, OSError, ValueError, RuntimeError) as e:
         if machine:
-            emit(ok=False, error={"type": type(e).__name__, "message": str(e)})
+            from pydantic import ValidationError
+
+            error = {"type": type(e).__name__, "message": str(e)}
+            cause = e.__cause__ if isinstance(e, TemplateError) else e
+            if isinstance(cause, ValidationError):
+                error["issues"] = cause.errors(include_input=False, include_context=False, include_url=False)
+            if isinstance(e, json.JSONDecodeError):
+                error.update(line=e.lineno, column=e.colno)
+            emit(ok=False, error=error)
         else:
             print(f"오류: {e}", file=sys.stderr)
         return 2
 
 
-def _init(target: Path) -> int:
+def _init(target: Path, machine: bool = False) -> int:
     from .schema_export import write_schemas
 
     if target.exists() and any(target.iterdir()):
-        print(f"오류: 폴더가 비어 있지 않습니다: {target}", file=sys.stderr)
-        return 2
+        raise ValueError(f"폴더가 비어 있지 않습니다: {target}")
     starter = Path(__file__).parent / "starter"
     shutil.copytree(starter, target, dirs_exist_ok=True)
     write_schemas(target / "schemas")
+    if machine:
+        return 0
     print(f"만들었습니다: {target}")
     print("  report.yaml        리포트 정의 (페이지 순서, 머리글/바닥글, 테마)")
     print("  pages/summary.yaml 페이지 하나")

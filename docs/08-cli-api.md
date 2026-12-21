@@ -139,6 +139,41 @@ reportkit render report.yaml -d data.json -f pdf --strict --json
 
 입력 오류가 나면 종료 코드 `2`와 함께 `ok: false`, `error.type`, `error.message`를 반환합니다.
 
+### 에이전트로 설계하고 수정하기
+
+외부 에이전트가 YAML을 작성하고 ReportKit CLI가 설계 정보와 검사 결과를 돌려줍니다. 아래 PowerShell 예시는 시작 템플릿의 막대 차트를 선 차트로 바꿉니다. 기존 프로젝트에서는 초기화를 생략하세요.
+
+```powershell
+reportkit init demo --json
+Set-Location demo
+$view = reportkit inspect report.yaml --json | ConvertFrom-Json
+if (!$view.ok) { throw $view.error.message }
+$file = 'pages/summary.yaml'
+$text = [IO.File]::ReadAllText((Resolve-Path $file).Path)
+[IO.File]::WriteAllText((Join-Path $PWD 'draft.yaml'), $text.Replace('chart: bar', 'chart: line'))
+$opts = @('report.yaml', '--target', $file, '--sha256', $view.files.$file,
+          '--candidate', 'draft.yaml', '-d', 'data.json', '--json')
+$preview = reportkit patch @opts | ConvertFrom-Json
+if (!$preview.ok) { throw $preview.error.message }
+$preview.diff
+$preview.checks
+```
+
+변경 범위와 경고를 검토하고 같은 후보를 저장합니다.
+
+```powershell
+reportkit patch @opts --write
+if ($LASTEXITCODE -ne 0) { throw '저장 실패' }
+reportkit render report.yaml -d data.json --strict -f all -o out --json
+```
+
+- `init --json`은 템플릿과 데이터 경로를, `schema --json`은 생성된 스키마 경로 목록을 반환합니다.
+- `inspect`의 `template`은 include를 펼친 설계입니다. `outline`에서 페이지와 중첩 블록의 기본 파일을 찾고 호출부의 덮어쓰기도 확인하세요. 공유 파일을 바꾸면 여러 페이지가 바뀔 수 있습니다. 주석과 include를 보존하려면 실제 원본을 복사해 필요한 부분만 편집하세요.
+- `patch`는 정상 로드되는 프로젝트의 `files`에 나온 내부 YAML 한 개를 대상으로 합니다. 후보는 전체 파일이며 상대 경로는 원본 위치 기준입니다. 원본 SHA-256이 달라졌으면 다시 조회하고 수정안을 갱신하세요. `--write`가 있어야 검증 후 파일을 교체합니다.
+- 후보의 허용 형식 전체에 엄격 검사를 실행합니다. 표의 명시적 열·정렬 키, 차트 축·계열, `sum_by`와 `pluck`에서 필드 누락을 검사하며 명시적인 null은 허용합니다. 중복 YAML 키와 반복으로 생긴 페이지 ID 충돌도 오류입니다.
+- 검사 범위는 선택한 데이터·언어·프로필에서 활성화된 내용입니다. 다른 조건은 `--lang`, `--profile`, `--on`이나 다른 데이터로 별도 검사하세요. 저장 후 실제 출력에서 글자 잘림과 페이지 나눔을 확인하세요.
+- 스키마 오류의 `error.issues`에는 경로와 사유가, JSON 구문 오류에는 `error.line`과 `error.column`이 포함될 수 있습니다. 설계와 diff에는 원문이 포함되므로 로그 공유에 유의하세요.
+
 ## Python API
 
 ```python

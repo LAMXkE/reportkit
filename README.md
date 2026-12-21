@@ -26,7 +26,7 @@ reportkit render my-report/report.yaml -d my-report/data.json -f all -o my-repor
 ```
 
 엑셀과 한글 파일만 만들 때는 `-f xlsx -f hwpx`(또는 `-f xlsx,hwpx`)를 사용합니다.
-AI나 자동화 도구에서는 `validate`, `pages`, `render`에 [`--json`](docs/08-cli-api.md#출력-전-검사와-자동화)을 붙여 결과를 JSON으로 읽을 수 있습니다.
+AI 에이전트는 [설계 확인과 수정](docs/08-cli-api.md#에이전트로-설계하고-수정하기)에서 `inspect`로 원본 파일을 찾고 `patch`로 변경안과 형식별 검사 결과를 확인한 뒤 저장할 수 있습니다. 초기화부터 출력까지 `--json`을 지원합니다.
 
 브라우저 편집기에서 워터마크, 목차, 링크와 블록을 배치하고 미리 볼 수 있습니다. [편집기 사용법](docs/08-cli-api.md#edit)
 쪽 나눔과 슬라이드 배치는 [출력 미리보기](docs/08-cli-api.md#출력-미리보기)에서 확인하세요. Office와 한글 파일의 인쇄 미리보기에는 로컬 변환 앱이 필요합니다.
