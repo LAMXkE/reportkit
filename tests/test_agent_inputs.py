@@ -37,3 +37,26 @@ pages:
 
 def test_missing_dict_key():
     assert Evaluator(True).expr('data["items"] is defined', {"data": {}}) is False
+
+
+def test_schema_nested_includes_and_items():
+    import jsonschema
+    from pydantic import ValidationError
+
+    from reportkit.schema import Page
+    from reportkit.schema_export import build_schemas
+
+    schema = build_schemas()["page.schema.json"]
+    page = {"id": "p", "blocks": [{"type": "flex", "items": [{"include": "cards.yaml"}]}]}
+    jsonschema.validate(page, schema)
+    for block in [
+        {"type": "metrics", "items": [{"label": "ok", "vale": 1}]},
+        {"type": "kv", "items": {"label": "ok"}},
+        {"type": "chart", "chart": "bar", "x": "name", "data": "rows", "series": []},
+        {"type": "table", "data": "rows", "max_rows": -1},
+    ]:
+        page["blocks"] = [block]
+        with pytest.raises(ValidationError):
+            Page.model_validate(page)
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(page, schema)

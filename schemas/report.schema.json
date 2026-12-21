@@ -66,27 +66,44 @@
           "anyOf": [
             {
               "items": {
-                "discriminator": {
-                  "mapping": {
-                    "flex": "#/$defs/BandFlex",
-                    "image": "#/$defs/BandImage",
-                    "spacer": "#/$defs/BandSpacer",
-                    "text": "#/$defs/BandText"
-                  },
-                  "propertyName": "type"
-                },
-                "oneOf": [
+                "anyOf": [
                   {
-                    "$ref": "#/$defs/BandText"
+                    "discriminator": {
+                      "mapping": {
+                        "flex": "#/$defs/BandFlex",
+                        "image": "#/$defs/BandImage",
+                        "spacer": "#/$defs/BandSpacer",
+                        "text": "#/$defs/BandText"
+                      },
+                      "propertyName": "type"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/BandText"
+                      },
+                      {
+                        "$ref": "#/$defs/BandImage"
+                      },
+                      {
+                        "$ref": "#/$defs/BandSpacer"
+                      },
+                      {
+                        "$ref": "#/$defs/BandFlex"
+                      }
+                    ]
                   },
                   {
-                    "$ref": "#/$defs/BandImage"
-                  },
-                  {
-                    "$ref": "#/$defs/BandSpacer"
-                  },
-                  {
-                    "$ref": "#/$defs/BandFlex"
+                    "type": "object",
+                    "required": [
+                      "include"
+                    ],
+                    "properties": {
+                      "include": {
+                        "type": "string",
+                        "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                      }
+                    },
+                    "additionalProperties": true
                   }
                 ]
               },
@@ -376,27 +393,44 @@
         },
         "items": {
           "items": {
-            "discriminator": {
-              "mapping": {
-                "flex": "#/$defs/BandFlex",
-                "image": "#/$defs/BandImage",
-                "spacer": "#/$defs/BandSpacer",
-                "text": "#/$defs/BandText"
-              },
-              "propertyName": "type"
-            },
-            "oneOf": [
+            "anyOf": [
               {
-                "$ref": "#/$defs/BandText"
+                "discriminator": {
+                  "mapping": {
+                    "flex": "#/$defs/BandFlex",
+                    "image": "#/$defs/BandImage",
+                    "spacer": "#/$defs/BandSpacer",
+                    "text": "#/$defs/BandText"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/BandText"
+                  },
+                  {
+                    "$ref": "#/$defs/BandImage"
+                  },
+                  {
+                    "$ref": "#/$defs/BandSpacer"
+                  },
+                  {
+                    "$ref": "#/$defs/BandFlex"
+                  }
+                ]
               },
               {
-                "$ref": "#/$defs/BandImage"
-              },
-              {
-                "$ref": "#/$defs/BandSpacer"
-              },
-              {
-                "$ref": "#/$defs/BandFlex"
+                "type": "object",
+                "required": [
+                  "include"
+                ],
+                "properties": {
+                  "include": {
+                    "type": "string",
+                    "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                  }
+                },
+                "additionalProperties": true
               }
             ]
           },
@@ -768,6 +802,19 @@
           "type": "string"
         },
         "data": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {},
+              "type": "array"
+            },
+            {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          ],
           "title": "Data"
         },
         "x": {
@@ -776,8 +823,26 @@
         },
         "series": {
           "items": {
-            "$ref": "#/$defs/Series"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Series"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "include"
+                ],
+                "properties": {
+                  "include": {
+                    "type": "string",
+                    "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                  }
+                },
+                "additionalProperties": true
+              }
+            ]
           },
+          "minItems": 1,
           "title": "Series",
           "type": "array"
         },
@@ -1219,55 +1284,72 @@
         },
         "items": {
           "items": {
-            "discriminator": {
-              "mapping": {
-                "chart": "#/$defs/ChartBlock",
-                "divider": "#/$defs/DividerBlock",
-                "flex": "#/$defs/FlexBlock",
-                "heading": "#/$defs/HeadingBlock",
-                "image": "#/$defs/ImageBlock",
-                "kv": "#/$defs/KVBlock",
-                "link": "#/$defs/LinkBlock",
-                "metrics": "#/$defs/MetricsBlock",
-                "spacer": "#/$defs/SpacerBlock",
-                "table": "#/$defs/TableBlock",
-                "text": "#/$defs/TextBlock"
-              },
-              "propertyName": "type"
-            },
-            "oneOf": [
+            "anyOf": [
               {
-                "$ref": "#/$defs/HeadingBlock"
+                "discriminator": {
+                  "mapping": {
+                    "chart": "#/$defs/ChartBlock",
+                    "divider": "#/$defs/DividerBlock",
+                    "flex": "#/$defs/FlexBlock",
+                    "heading": "#/$defs/HeadingBlock",
+                    "image": "#/$defs/ImageBlock",
+                    "kv": "#/$defs/KVBlock",
+                    "link": "#/$defs/LinkBlock",
+                    "metrics": "#/$defs/MetricsBlock",
+                    "spacer": "#/$defs/SpacerBlock",
+                    "table": "#/$defs/TableBlock",
+                    "text": "#/$defs/TextBlock"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/HeadingBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/TextBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/LinkBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/MetricsBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/TableBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/ChartBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/ImageBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/KVBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/SpacerBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/DividerBlock"
+                  },
+                  {
+                    "$ref": "#/$defs/FlexBlock"
+                  }
+                ]
               },
               {
-                "$ref": "#/$defs/TextBlock"
-              },
-              {
-                "$ref": "#/$defs/LinkBlock"
-              },
-              {
-                "$ref": "#/$defs/MetricsBlock"
-              },
-              {
-                "$ref": "#/$defs/TableBlock"
-              },
-              {
-                "$ref": "#/$defs/ChartBlock"
-              },
-              {
-                "$ref": "#/$defs/ImageBlock"
-              },
-              {
-                "$ref": "#/$defs/KVBlock"
-              },
-              {
-                "$ref": "#/$defs/SpacerBlock"
-              },
-              {
-                "$ref": "#/$defs/DividerBlock"
-              },
-              {
-                "$ref": "#/$defs/FlexBlock"
+                "type": "object",
+                "required": [
+                  "include"
+                ],
+                "properties": {
+                  "include": {
+                    "type": "string",
+                    "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                  }
+                },
+                "additionalProperties": true
               }
             ]
           },
@@ -1721,10 +1803,39 @@
           "type": "string"
         },
         "items": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/KVItem"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "include"
+                    ],
+                    "properties": {
+                      "include": {
+                        "type": "string",
+                        "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                ]
+              },
+              "type": "array"
+            }
+          ],
           "title": "Items"
         },
         "columns": {
           "default": 2,
+          "minimum": 1,
           "title": "Columns",
           "type": "integer"
         }
@@ -1734,6 +1845,36 @@
         "items"
       ],
       "title": "KVBlock",
+      "type": "object"
+    },
+    "KVItem": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Format"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "KVItem",
       "type": "object"
     },
     "LinkBlock": {
@@ -1875,6 +2016,86 @@
       "title": "LinkBlock",
       "type": "object"
     },
+    "MetricSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Format"
+        },
+        "delta": {
+          "default": null,
+          "title": "Delta"
+        },
+        "delta_format": {
+          "default": "+percent:1",
+          "title": "Delta Format",
+          "type": "string"
+        },
+        "delta_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delta Label"
+        },
+        "good": {
+          "anyOf": [
+            {
+              "enum": [
+                "up",
+                "down"
+              ],
+              "type": "string"
+            },
+            {
+              "pattern": "\\{[\\{%]",
+              "type": "string"
+            }
+          ],
+          "default": "up",
+          "title": "Good"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "MetricSpec",
+      "type": "object"
+    },
     "MetricsBlock": {
       "additionalProperties": false,
       "properties": {
@@ -1998,11 +2219,40 @@
           "type": "string"
         },
         "items": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MetricSpec"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "include"
+                    ],
+                    "properties": {
+                      "include": {
+                        "type": "string",
+                        "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                ]
+              },
+              "type": "array"
+            }
+          ],
           "title": "Items"
         },
         "columns": {
           "anyOf": [
             {
+              "minimum": 1,
               "type": "integer"
             },
             {
@@ -2731,13 +2981,43 @@
           "type": "string"
         },
         "data": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {},
+              "type": "array"
+            },
+            {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          ],
           "title": "Data"
         },
         "columns": {
           "anyOf": [
             {
               "items": {
-                "$ref": "#/$defs/Column"
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Column"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "include"
+                    ],
+                    "properties": {
+                      "include": {
+                        "type": "string",
+                        "description": "다른 YAML 파일 포함 (이 파일 기준 상대 경로)"
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                ]
               },
               "type": "array"
             },
@@ -2792,6 +3072,7 @@
         "max_rows": {
           "anyOf": [
             {
+              "minimum": 1,
               "type": "integer"
             },
             {

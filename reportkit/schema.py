@@ -83,11 +83,16 @@ class Metric(_Model):
     note: str | None = None
 
 
+class MetricSpec(Metric):
+    # Validate dynamic direction after evaluating template expressions.
+    good: Literal["up", "down"] | Annotated[str, Field(pattern=r"\{[\{%]")] = "up"
+
+
 class MetricsBlock(BlockBase):
     type: Literal["metrics"]
-    items: Any
+    items: str | list[MetricSpec]
     """Metric 목록, 또는 그런 dict 리스트를 돌려주는 표현식."""
-    columns: int | None = None
+    columns: int | None = Field(None, ge=1)
 
 
 class Column(_Model):
@@ -109,11 +114,11 @@ class TableTotal(_Model):
 
 class TableBlock(BlockBase):
     type: Literal["table"]
-    data: Any
+    data: str | list[Any] | dict[str, Any]
     columns: list[Column] | None = None
     title: str | None = None
     total: TableTotal | None = None
-    max_rows: int | None = None
+    max_rows: int | None = Field(None, ge=1)
     sort_by: str | None = None
     """정렬 필드. 앞에 '-' 를 붙이면 내림차순."""
     striped: bool = True
@@ -131,9 +136,9 @@ ChartKind = Literal["bar", "hbar", "stacked_bar", "line", "area", "pie", "donut"
 class ChartBlock(BlockBase):
     type: Literal["chart"]
     chart: ChartKind
-    data: Any
+    data: str | list[Any] | dict[str, Any]
     x: str
-    series: list[Series]
+    series: list[Series] = Field(min_length=1)
     title: str | None = None
     height: float = 3.0
     """인치 단위 높이 (HTML/PDF/DOCX). PPTX 에서는 남는 공간에 맞춰 늘어난다."""
@@ -165,8 +170,8 @@ class KVItem(_Model):
 
 class KVBlock(BlockBase):
     type: Literal["kv"]
-    items: Any
-    columns: int = 2
+    items: str | list[KVItem]
+    columns: int = Field(2, ge=1)
 
 
 class FlexBlock(BlockBase):

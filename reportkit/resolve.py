@@ -754,11 +754,13 @@ class Resolver:
         from_data = isinstance(source, str)
         raw = self.ev.expr(source, ctx) if from_data else source
         out = []
+        if raw is not None and (isinstance(raw, (str, dict)) or not isinstance(raw, Iterable)):
+            raise ResolveError("items must resolve to a list")
         for it in raw or []:
             # 템플릿(YAML)에 적은 항목만 표현식을 평가한다. 데이터에서 온 값은 그대로 쓴다
             # (데이터 안의 "{{ }}" 가 실행되지 않도록).
-            if isinstance(it, dict) and not from_data:
-                it = {k: self.ev.value(v, ctx) for k, v in it.items()}
+            if not from_data:
+                it = {k: self.ev.value(v, ctx) for k, v in it.model_dump(exclude_unset=True).items()}
             out.append(model.model_validate(it))
         return out
 

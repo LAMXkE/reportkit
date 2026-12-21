@@ -42,9 +42,11 @@ def _allow_include(schema: dict[str, Any]) -> dict[str, Any]:
     targets = [schema] + list(defs.values())
     for node in targets:
         for key, prop in list(node.get("properties", {}).items()):
-            if key in ("pages", "blocks") and prop.get("type") == "array" and "items" in prop:
-                prop["items"] = {"anyOf": [prop["items"], _INCLUDE]}
-            elif _refers_model(prop):
+            if key in ("pages", "blocks", "items", "columns", "series"):
+                for option in prop.get("anyOf", [prop]):
+                    if option.get("type") == "array":
+                        option["items"] = {"anyOf": [option["items"], _INCLUDE]}
+            if _refers_model(prop):
                 node["properties"][key] = {
                     "anyOf": [prop, _INCLUDE],
                     **{k: prop[k] for k in ("description", "default") if k in prop},
