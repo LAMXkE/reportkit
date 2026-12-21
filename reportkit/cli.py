@@ -41,6 +41,12 @@ def _load_data(path: str | None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Redirected Windows streams use the system code page, including in frozen builds.
+    if sys.platform == "win32" and argv is None:
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure") and not stream.isatty():
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
     ap = argparse.ArgumentParser(prog="reportkit", description="YAML 템플릿 + JSON 데이터 리포트 생성기")
     sub = ap.add_subparsers(dest="cmd", required=True)
 

@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -129,3 +130,16 @@ pages:
     assert "empty_table" in table["findings"]
     assert chart["missing_values"] == 1 and "duplicate_categories" in chart["findings"]
     assert main([*args, "--page", "unknown"]) == 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows redirected streams")
+def test_windows_cli_redirect(tmp_path):
+    import os
+    import subprocess
+
+    command = [sys.executable, "-m", "reportkit", "init", str(tmp_path / "sample")]
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    result = subprocess.run(command, capture_output=True, env=env, check=True)
+    assert "만들었습니다" in result.stdout.decode("utf-8")
+    result = subprocess.run(command, capture_output=True, env=env)
+    assert result.returncode == 2 and "오류" in result.stderr.decode("utf-8")
