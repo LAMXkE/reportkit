@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reportkit"
-version = "0.3.0"
+version = "0.3.1"
 description = "YAML 템플릿 + JSON 데이터로 HTML/PDF/DOCX/PPTX/XLSX/HWPX 리포트 생성"
 readme = "README.md"
 requires-python = ">=3.12"

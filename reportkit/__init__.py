@@ -24,7 +24,7 @@ from .schema import Template
 from .theme import Theme, load_theme
 
 __all__ = ["Report", "Document", "TemplateError", "ResolveError", "FORMATS"]
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 
 @dataclass
