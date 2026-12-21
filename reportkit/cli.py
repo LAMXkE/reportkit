@@ -98,6 +98,12 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--json", action="store_true")
     sc.add_argument("-o", "--out", default="schemas", help="출력 폴더 (기본 schemas)")
 
+    proof = sub.add_parser("proof", help="출력 파일의 인쇄 페이지를 PNG로 저장")
+    proof.add_argument("file")
+    proof.add_argument("-o", "--out", default="proof")
+    proof.add_argument("--page", type=int, action="append", help="1부터 시작하는 실제 쪽 번호 (기본 전체)")
+    proof.add_argument("--json", action="store_true")
+
     ed = sub.add_parser("edit", help="브라우저에서 템플릿을 편집하고 미리 보기")
     ed.add_argument("template", nargs="?", help="기존 템플릿 YAML (생략하면 새 보고서)")
     ed.add_argument("-d", "--data", help="데이터 JSON 파일 (기본: 템플릿 옆 data.json)")
@@ -144,6 +150,16 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             for p in paths:
                 print(f"schema -> {p}")
+            return 0
+        if args.cmd == "proof":
+            from .proof import export_pages
+
+            result = export_pages(Path(args.file), Path(args.out), args.page)
+            if machine:
+                emit(ok=True, **result)
+            else:
+                for number, path in result["files"].items():
+                    print(f"{number} -> {path}")
             return 0
         if args.cmd == "edit":
             from .editor import serve_editor

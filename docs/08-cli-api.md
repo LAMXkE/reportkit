@@ -174,6 +174,12 @@ reportkit render report.yaml -d data.json --strict -f all -o out --json
 - 검사 범위는 선택한 데이터·언어·프로필에서 활성화된 내용입니다. 다른 조건은 `--lang`, `--profile`, `--on`이나 다른 데이터로 별도 검사하세요. 저장 후 실제 출력에서 글자 잘림과 페이지 나눔을 확인하세요.
 - 스키마 오류의 `error.issues`에는 경로와 사유가, JSON 구문 오류에는 `error.line`과 `error.column`이 포함될 수 있습니다. 설계와 diff에는 원문이 포함되므로 로그 공유에 유의하세요.
 
+### 실제 출력 페이지 확인
+
+`reportkit proof out/my-report.pdf --page 2 -o proof --json`은 실제 두 번째 쪽을 PNG로 저장합니다. `--page`를 여러 번 지정하거나 생략해 전체를 확인할 수 있습니다. 응답에서 `count`는 인쇄 쪽 수, `engine`은 변환 도구, `files`는 쪽 번호별 PNG 경로입니다. 같은 이름의 PNG는 덮어씁니다.
+
+PDF는 바로 확인할 수 있습니다. DOCX·PPTX·XLSX·HWPX는 편집기의 출력 미리보기와 같은 로컬 변환 앱이 필요합니다. HTML은 브라우저에서 확인하세요.
+
 ## Python API
 
 ```python

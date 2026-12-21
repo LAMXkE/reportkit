@@ -77,6 +77,12 @@ def test_agent_roundtrip(tmp_path, capsys):
     rendered = run("render", root, "-d", init["data"], "--strict", "-f", "all", "-o", folder / "out")
     assert len(rendered["files"]) == 6
     assert all(Path(file).stat().st_size for file in rendered["files"].values())
+    proof = ["proof", rendered["files"]["pdf"], "-o", folder / "proof"]
+    run(*proof, "--page", "0", code=2)
+    assert not (folder / "proof").exists()
+    preview = run(*proof, "--page", "2")
+    assert preview["count"] >= 2 and list(preview["files"]) == ["2"]
+    assert Path(preview["files"]["2"]).read_bytes().startswith(b"\x89PNG")
     run(*args, "--write", code=2)
     run(*args, "--target", "../draft.yaml", "--write", code=2)
 

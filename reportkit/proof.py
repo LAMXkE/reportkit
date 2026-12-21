@@ -122,6 +122,10 @@ class Proof:
             return {**result, "warning": str(exc)}
 
     def page(self, number: int) -> dict:
+        encoded = base64.b64encode(self.png(number)).decode("ascii")
+        return {"image": "data:image/png;base64," + encoded}
+
+    def png(self, number: int) -> bytes:
         import pypdfium2 as pdfium
 
         with _pdf_lock, pdfium.PdfDocument(self.pdf) as doc:
@@ -132,4 +136,25 @@ class Proof:
             bitmap = page.render(scale=scale)
             out = BytesIO()
             bitmap.to_pil().save(out, format="PNG")
-            return {"image": "data:image/png;base64," + base64.b64encode(out.getvalue()).decode("ascii")}
+            return out.getvalue()
+
+
+def export_pages(source: Path, out: Path, pages: list[int] | None) -> dict:
+    fmt = source.suffix[1:].lower()
+    if fmt not in APPS and fmt != "pdf":
+        raise ValueError("PDF, DOCX, PPTX, XLSX 또는 HWPX 파일이 필요합니다.")
+    proof = Proof(source.read_bytes(), f"source.{fmt}")
+    info = proof.prepare()
+    if "warning" in info:
+        raise ValueError(info["warning"])
+    count = info["count"]
+    selected = dict.fromkeys(pages or range(1, count + 1))
+    if any(n < 1 or n > count for n in selected):
+        raise ValueError(f"쪽 번호 범위는 1~{count}입니다.")
+    out.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for n in selected:
+        path = out / f"{source.name}.{n:04d}.png"
+        path.write_bytes(proof.png(n))
+        files[n] = str(path)
+    return {"engine": info["engine"], "count": count, "files": files}
