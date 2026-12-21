@@ -1811,7 +1811,34 @@
               "items": {
                 "anyOf": [
                   {
-                    "$ref": "#/$defs/KVItem"
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "title": "Label",
+                        "type": "string"
+                      },
+                      "value": {
+                        "title": "Value"
+                      },
+                      "format": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Format"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "value"
+                    ],
+                    "title": "KVItem",
+                    "type": "object"
                   },
                   {
                     "type": "object",
@@ -1845,36 +1872,6 @@
         "items"
       ],
       "title": "KVBlock",
-      "type": "object"
-    },
-    "KVItem": {
-      "additionalProperties": false,
-      "properties": {
-        "label": {
-          "title": "Label",
-          "type": "string"
-        },
-        "value": {
-          "title": "Value"
-        },
-        "format": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Format"
-        }
-      },
-      "required": [
-        "label",
-        "value"
-      ],
-      "title": "KVItem",
       "type": "object"
     },
     "LinkBlock": {
@@ -2016,86 +2013,6 @@
       "title": "LinkBlock",
       "type": "object"
     },
-    "MetricSpec": {
-      "additionalProperties": false,
-      "properties": {
-        "label": {
-          "title": "Label",
-          "type": "string"
-        },
-        "value": {
-          "title": "Value"
-        },
-        "format": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Format"
-        },
-        "delta": {
-          "default": null,
-          "title": "Delta"
-        },
-        "delta_format": {
-          "default": "+percent:1",
-          "title": "Delta Format",
-          "type": "string"
-        },
-        "delta_label": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Delta Label"
-        },
-        "good": {
-          "anyOf": [
-            {
-              "enum": [
-                "up",
-                "down"
-              ],
-              "type": "string"
-            },
-            {
-              "pattern": "\\{[\\{%]",
-              "type": "string"
-            }
-          ],
-          "default": "up",
-          "title": "Good"
-        },
-        "note": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Note"
-        }
-      },
-      "required": [
-        "label",
-        "value"
-      ],
-      "title": "MetricSpec",
-      "type": "object"
-    },
     "MetricsBlock": {
       "additionalProperties": false,
       "properties": {
@@ -2227,7 +2144,84 @@
               "items": {
                 "anyOf": [
                   {
-                    "$ref": "#/$defs/MetricSpec"
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "title": "Label",
+                        "type": "string"
+                      },
+                      "value": {
+                        "title": "Value"
+                      },
+                      "format": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Format"
+                      },
+                      "delta": {
+                        "default": null,
+                        "title": "Delta"
+                      },
+                      "delta_format": {
+                        "default": "+percent:1",
+                        "title": "Delta Format",
+                        "type": "string"
+                      },
+                      "delta_label": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Delta Label"
+                      },
+                      "good": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "up",
+                              "down"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "\\{[\\{%]",
+                            "type": "string"
+                          }
+                        ],
+                        "default": "up",
+                        "title": "Good"
+                      },
+                      "note": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Note"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "value"
+                    ],
+                    "title": "MetricSpec",
+                    "type": "object"
                   },
                   {
                     "type": "object",

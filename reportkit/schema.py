@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, WithJsonSchema
 
 Align = Literal["left", "center", "right"]
 Format = Literal["html", "pdf", "docx", "pptx", "xlsx", "hwpx"]
@@ -88,9 +88,21 @@ class MetricSpec(Metric):
     good: Literal["up", "down"] | Annotated[str, Field(pattern=r"\{[\{%]")] = "up"
 
 
+def _inline_item(model):
+    # Keep the public list-of-dicts API and the original template expressions.
+    def validate(item):
+        model.model_validate(item)
+        return item
+
+    return Annotated[dict[str, Any], AfterValidator(validate), WithJsonSchema(model.model_json_schema())]
+
+
+InlineMetric = _inline_item(MetricSpec)
+
+
 class MetricsBlock(BlockBase):
     type: Literal["metrics"]
-    items: str | list[MetricSpec]
+    items: str | list[InlineMetric]
     """Metric 목록, 또는 그런 dict 리스트를 돌려주는 표현식."""
     columns: int | None = Field(None, ge=1)
 
@@ -168,9 +180,12 @@ class KVItem(_Model):
     format: str | None = None
 
 
+InlineKV = _inline_item(KVItem)
+
+
 class KVBlock(BlockBase):
     type: Literal["kv"]
-    items: str | list[KVItem]
+    items: str | list[InlineKV]
     columns: int = Field(2, ge=1)
 
 
