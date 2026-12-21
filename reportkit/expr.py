@@ -26,12 +26,11 @@ class ExpressionError(ValueError):
     pass
 
 
-def _sum_by(rows: Any, field: str) -> float:
-    return sum((to_number((r or {}).get(field)) or 0) for r in rows or [])
-
-
-def _pluck(rows: Any, field: str) -> list[Any]:
-    return [(r or {}).get(field) for r in rows or []]
+def _values(rows: Any, field: str, strict: bool):
+    for index, row in enumerate(rows or [], 1):
+        if strict and (not isinstance(row, dict) or field not in row):
+            raise ExpressionError(f"Missing field: {field} (row {index})")
+        yield (row or {}).get(field)
 
 
 def _make_env(*, strict: bool = False) -> SandboxedEnvironment:
@@ -39,7 +38,11 @@ def _make_env(*, strict: bool = False) -> SandboxedEnvironment:
         undefined=StrictUndefined if strict else ChainableUndefined,
         autoescape=False,
     )
-    env.filters.update(fmt=format_value, sum_by=_sum_by, pluck=_pluck)
+    env.filters.update(
+        fmt=format_value,
+        sum_by=lambda rows, field: sum(to_number(v) or 0 for v in _values(rows, field, strict)),
+        pluck=lambda rows, field: list(_values(rows, field, strict)),
+    )
     env.globals.update(fmt=format_value)
     return env
 

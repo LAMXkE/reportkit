@@ -78,19 +78,22 @@ def _to_bool(v: Any) -> bool:
     raise ResolveError(f"on/off 값을 이해할 수 없음: {v!r}")
 
 
-def get_field(row: Any, path: str) -> Any:
+def get_field(row: Any, path: str, *, strict: bool = False) -> Any:
     """'a.b.c' 경로로 dict/객체에서 값 꺼내기."""
+    missing = object()
     cur = row
     for part in path.split("."):
-        if cur is None:
-            return None
         if isinstance(cur, dict):
-            cur = cur.get(part)
+            cur = cur.get(part, missing)
         elif isinstance(cur, (list, tuple)) and part.isdigit():
             idx = int(part)
-            cur = cur[idx] if idx < len(cur) else None
+            cur = cur[idx] if idx < len(cur) else missing
         else:
-            cur = getattr(cur, part, None)
+            cur = getattr(cur, part, missing)
+        if cur is missing:
+            if strict:
+                raise ResolveError(f"Missing field: {path}")
+            return None
     return cur
 
 
@@ -257,6 +260,7 @@ class Resolver:
 
         parent_map = {p.id: p.parent for p in self.tpl.pages}
         out_pages: list[RPage] = []
+        emitted_ids = set()
         for page in select_pages(self.tpl, profile, overrides):
             if not self._for_format(page.formats):
                 continue
@@ -270,6 +274,9 @@ class Resolver:
                     if not self.editor_preview:
                         raise
                     self.warnings.append(str(err))
+                if pid in emitted_ids:
+                    raise ResolveError(f"Duplicate output page id: {pid}")
+                emitted_ids.add(pid)
                 rpage = self._page(page, pid, pctx)
                 if isinstance(page.header, (str, S.Band)):
                     rpage.header = self._safe(
@@ -340,8 +347,7 @@ class Resolver:
         if not page.repeat:
             yield page.id, ctx
             return
-        items = self._safe(lambda: self.ev.expr(page.repeat.over, ctx), f"page '{page.id}' repeat")
-        items = list(items or [])
+        items = self._repeat_items(page.repeat.over, ctx, f"page '{page.id}' repeat")
         n = len(items)
         for i, item in enumerate(items):
             loop = {"index": i + 1, "index0": i, "first": i == 0, "last": i == n - 1, "length": n}
@@ -487,11 +493,20 @@ class Resolver:
             out[k] = self.ev.value(v, out) if isinstance(v, str) else v
         return out
 
+    def _repeat_items(self, source: str, ctx: Ctx, where: str) -> list:
+        def collect():
+            value = self.ev.expr(source, ctx)
+            if isinstance(value, (str, dict)):
+                raise ResolveError("repeat.over must yield a list")
+            return [] if value is None else list(value)
+
+        return self._safe(collect, where)
+
     def _block_contexts(self, b: Any, ctx: Ctx, where: str) -> list[Ctx]:
         """블록 repeat: 리스트 항목마다 컨텍스트 하나."""
         if not b.repeat:
             return [ctx]
-        items = list(self._safe(lambda: self.ev.expr(b.repeat.over, ctx), where) or [])
+        items = self._repeat_items(b.repeat.over, ctx, where)
         n = len(items)
         return [
             {
@@ -800,12 +815,12 @@ class Resolver:
             key, desc = b.sort_by.lstrip("-"), b.sort_by.startswith("-")
 
             def sort_key(r: Any) -> tuple[int, Any]:
-                v = get_field(r, key)
+                v = get_field(r, key, strict=self.ev.strict)
                 n = to_number(v)
                 return (0, n) if n is not None else (1, str(v))
 
-            present = [r for r in rows if get_field(r, key) is not None]
-            missing = [r for r in rows if get_field(r, key) is None]  # 값 없는 행은 항상 뒤로
+            present = [r for r in rows if get_field(r, key, strict=self.ev.strict) is not None]
+            missing = [r for r in rows if get_field(r, key, strict=self.ev.strict) is None]  # 값 없는 행은 항상 뒤로
             rows = sorted(present, key=sort_key, reverse=desc) + missing
         if b.max_rows:
             rows = rows[: b.max_rows]
@@ -818,7 +833,7 @@ class Resolver:
         def cell_raw(row: Any, c: S.Column) -> Any:
             if c.value:
                 return self.ev.value(c.value, {**ctx, "row": row})
-            return get_field(row, c.field) if c.field else None
+            return get_field(row, c.field, strict=self.ev.strict and bool(b.columns)) if c.field else None
 
         raw = [[cell_raw(r, c) for c in cols] for r in rows]
         fmts = [self.ev.text(c.format, ctx) for c in cols]  # 컴포넌트에서 "{{ unit }}" 처럼 넘길 수 있게
@@ -864,11 +879,11 @@ class Resolver:
 
     def _chart(self, b: S.ChartBlock, ctx: Ctx) -> RChart:
         rows = self._rows(b.data, ctx, "chart")
-        cats = [self._tr_label(format_value(get_field(r, b.x), None, null="")) or "" for r in rows]
+        cats = [self._tr_label(format_value(get_field(r, b.x, strict=self.ev.strict), None, null="")) or "" for r in rows]
         series = [
             RSeries(
                 label=self.ev.text(s.label, ctx) or s.field,
-                values=[to_number(get_field(r, s.field)) for r in rows],
+                values=[to_number(get_field(r, s.field, strict=self.ev.strict)) for r in rows],
                 color=s.color or self.theme.series_color(i),
             )
             for i, s in enumerate(b.series)
